@@ -1,4 +1,4 @@
-const CACHE_NAME = "hanafi-calc-v1";
+const CACHE_NAME = "hanafi-calc-v2";
 const ASSETS = [
   "./",
   "./index.html",
@@ -7,7 +7,9 @@ const ASSETS = [
   "./fiqh.js",
   "./ask-ai.js",
   "./lang/roman-urdu.js",
-  "./manifest.json"
+  "./manifest.json",
+  "./App%20icon/icon-192.png",
+  "./App%20icon/icon-512.png"
 ];
 
 self.addEventListener("install", (event) => {
