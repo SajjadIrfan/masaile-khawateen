@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#1f6f5c" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <link rel="manifest" href="manifest.json" />
+  <title>Hanafi Haiz &amp; Istihaza Calculator</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <header class="top-header">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">☪</div>
+        <div>
+          <h1 id="app-title">Hanafi Haiz &amp; Istihaza Calculator</h1>
+          <p id="app-subtitle" class="subtitle"></p>
+        </div>
+      </div>
+      <button id="mobile-menu-btn" class="mobile-menu-btn" aria-label="Menu">☰</button>
+    </header>
+
+    <div class="main-layout">
+      <nav id="sidebar-nav" class="sidebar" aria-label="Primary Navigation">
+        <button class="nav-item active" data-view="home" id="nav-home"></button>
+        <button class="nav-item" data-view="haiz" id="nav-haiz"></button>
+        <button class="nav-item" data-view="nifas" id="nav-nifas"></button>
+        <button class="nav-item" data-view="ask-ai" id="nav-ask-ai"></button>
+        <button class="nav-item" data-view="istihaza" id="nav-istihaza"></button>
+        <button class="nav-item" data-view="masail" id="nav-masail"></button>
+        <button class="nav-item" data-view="calendar" id="nav-calendar"></button>
+        <button class="nav-item" data-view="history" id="nav-history"></button>
+        <button class="nav-item" data-view="settings" id="nav-settings"></button>
+        <button class="nav-item" data-view="help" id="nav-help"></button>
+      </nav>
+
+      <main class="content-area">
+        <!-- Toast Notification -->
+        <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+        <!-- VIEW: SHURUAT (HOME) -->
+        <section id="view-home" class="view active">
+          <div class="card hero-card">
+            <h2 id="home-welcome-title"></h2>
+            <p id="home-welcome-desc"></p>
+          </div>
+
+          <h3 id="home-quick-start" class="section-heading"></h3>
+          <div class="card-grid">
+            <div class="card action-card" data-goto="haiz">
+              <h4 id="home-haiz-title"></h4>
+              <p id="home-haiz-desc"></p>
+            </div>
+            <div class="card action-card" data-goto="nifas">
+              <h4 id="home-nifas-title"></h4>
+              <p id="home-nifas-desc"></p>
+            </div>
+            <div class="card action-card" data-goto="istihaza">
+              <h4 id="home-istihaza-title"></h4>
+              <p id="home-istihaza-desc"></p>
+            </div>
+          </div>
+
+          <div class="card note-card">
+            <h4 id="home-note-title"></h4>
+            <p id="home-note-text"></p>
+          </div>
+        </section>
+
+        <!-- VIEW: HAIZ CALCULATOR -->
+        <section id="view-haiz" class="view">
+          <div class="card">
+            <h2 id="haiz-title"></h2>
+            <p class="hint-text" id="haiz-date-hint"></p>
+
+            <form id="haiz-form" class="calc-form" novalidate>
+              <div class="form-row">
+                <div class="form-group">
+                  <label for="haiz-start" id="lbl-haiz-start"></label>
+                  <input type="date" id="haiz-start" required />
+                  <small class="date-preview" id="haiz-start-preview"></small>
+                </div>
+                <div class="form-group">
+                  <label for="haiz-end" id="lbl-haiz-end"></label>
+                  <input type="date" id="haiz-end" required />
+                  <small class="date-preview" id="haiz-end-preview"></small>
+                </div>
+              </div>
+
+              <div class="form-row">
+                <div class="form-group">
+                  <label for="haiz-habit" id="lbl-haiz-habit"></label>
+                  <input type="number" id="haiz-habit" min="3" max="10" />
+                </div>
+                <div class="form-group">
+                  <label for="haiz-purity" id="lbl-haiz-purity"></label>
+                  <input type="number" id="haiz-purity" min="0" max="365" />
+                </div>
+              </div>
+
+              <div class="form-group checkbox-group">
+                <input type="checkbox" id="haiz-first-time" />
+                <label for="haiz-first-time" id="lbl-haiz-first-time"></label>
+              </div>
+
+              <div class="form-group">
+                <label for="haiz-notes" id="lbl-haiz-notes"></label>
+                <textarea id="haiz-notes" rows="2"></textarea>
+              </div>
+
+              <div id="haiz-error" class="alert-error hidden"></div>
+
+              <div class="form-actions">
+                <button type="submit" class="btn btn-primary" id="btn-haiz-calc"></button>
+                <button type="button" class="btn btn-secondary" id="btn-haiz-reset"></button>
+              </div>
+            </form>
+          </div>
+
+          <div id="haiz-result-card" class="card result-card hidden">
+            <h3 id="haiz-result-title"></h3>
+            <div class="result-stats" id="haiz-result-stats"></div>
+            <div class="explanation-box">
+              <h4 id="haiz-explanation-title"></h4>
+              <ul id="haiz-explanation-list"></ul>
+            </div>
+            <button type="button" class="btn btn-outline" id="btn-haiz-save"></button>
+          </div>
+        </section>
+
+        <!-- VIEW: NIFAS CALCULATOR -->
+        <section id="view-nifas" class="view">
+          <div class="card">
+            <h2 id="nifas-title"></h2>
+            <p class="hint-text" id="nifas-date-hint"></p>
+
+            <form id="nifas-form" class="calc-form" novalidate>
+              <div class="form-row">
+                <div class="form-group">
+                  <label for="nifas-start" id="lbl-nifas-start"></label>
+                  <input type="date" id="nifas-start" required />
+                  <small class="date-preview" id="nifas-start-preview"></small>
+                </div>
+                <div class="form-group">
+                  <label for="nifas-end" id="lbl-nifas-end"></label>
+                  <input type="date" id="nifas-end" required />
+                  <small class="date-preview" id="nifas-end-preview"></small>
+                </div>
+              </div>
+
+              <div class="form-row">
+                <div class="form-group">
+                  <label for="nifas-habit" id="lbl-nifas-habit"></label>
+                  <input type="number" id="nifas-habit" min="1" max="40" />
+                </div>
+                <div class="form-group checkbox-group align-end">
+                  <input type="checkbox" id="nifas-first-time" />
+                  <label for="nifas-first-time" id="lbl-nifas-first-time"></label>
+                </div>
+              </div>
+
+              <div id="nifas-error" class="alert-error hidden"></div>
+
+              <div class="form-actions">
+                <button type="submit" class="btn btn-primary" id="btn-nifas-calc"></button>
+                <button type="button" class="btn btn-secondary" id="btn-nifas-reset"></button>
+              </div>
+            </form>
+          </div>
+
+          <div id="nifas-result-card" class="card result-card hidden">
+            <h3 id="nifas-result-title"></h3>
+            <div class="result-stats" id="nifas-result-stats"></div>
+            <div class="explanation-box">
+              <h4 id="nifas-explanation-title"></h4>
+              <ul id="nifas-explanation-list"></ul>
+            </div>
+            <button type="button" class="btn btn-outline" id="btn-nifas-save"></button>
+          </div>
+        </section>
+
+        <!-- VIEW: ASK AI (MASLA POOCHEIN) -->
+        <section id="view-ask-ai" class="view">
+          <div class="card">
+            <h2 id="ask-ai-title"></h2>
+            <p class="hint-text" id="ask-ai-desc"></p>
+
+            <form id="ask-ai-form" class="calc-form" novalidate>
+              <div class="form-group">
+                <label for="ask-ai-input" id="lbl-ask-ai-input"></label>
+                <textarea id="ask-ai-input" rows="4"></textarea>
+              </div>
+
+              <div id="ask-ai-error" class="alert-error hidden"></div>
+
+              <div class="form-actions">
+                <button type="submit" class="btn btn-primary" id="btn-ask-ai-submit"></button>
+                <button type="button" class="btn btn-secondary" id="btn-ask-ai-example"></button>
+                <button type="button" class="btn btn-secondary" id="btn-ask-ai-clear"></button>
+              </div>
+            </form>
+          </div>
+
+          <div id="ask-ai-result-card" class="card result-card hidden">
+            <h3 id="ask-ai-result-title"></h3>
+            <div class="explanation-box" style="margin-top:0.75rem;">
+              <h4 id="ask-ai-summary-title"></h4>
+              <p id="ask-ai-summary-text"></p>
+            </div>
+            <h4 id="ask-ai-episodes-title" class="subheading"></h4>
+            <div id="ask-ai-episodes-list" class="faq-list"></div>
+            <div class="reference-box">
+              <strong id="ask-ai-namaz-title"></strong>
+              <p id="ask-ai-namaz-text"></p>
+            </div>
+          </div>
+        </section>
+
+        <!-- VIEW: ISTIHAZA -->
+        <section id="view-istihaza" class="view">
+          <div class="card">
+            <h2 id="istihaza-title"></h2>
+            <p id="istihaza-intro"></p>
+            <h3 id="istihaza-rules-title" class="subheading"></h3>
+            <ul id="istihaza-rules-list" class="bullet-list"></ul>
+          </div>
+        </section>
+
+        <!-- VIEW: HANAFI MASAIL -->
+        <section id="view-masail" class="view">
+          <div class="card">
+            <h2 id="masail-title"></h2>
+            <p id="masail-intro"></p>
+            <div id="masail-list" class="faq-list"></div>
+            <div class="reference-box">
+              <span id="masail-ref-label"></span>
+              <a id="masail-ref-link" target="_blank" rel="noopener noreferrer"></a>
+            </div>
+          </div>
+        </section>
+
+        <!-- VIEW: TAREEKHON KA CALENDAR -->
+        <section id="view-calendar" class="view">
+          <div class="card">
+            <h2 id="calendar-title"></h2>
+            <p id="calendar-desc"></p>
+            <div class="calendar-legend" id="calendar-legend"></div>
+            <div id="calendar-container" class="calendar-grid"></div>
+          </div>
+        </section>
+
+        <!-- VIEW: PICHLA RECORD (HISTORY) -->
+        <section id="view-history" class="view">
+          <div class="card">
+            <div class="card-header-row">
+              <h2 id="history-title"></h2>
+              <button type="button" class="btn btn-secondary btn-sm" id="btn-clear-history"></button>
+            </div>
+            <div id="history-list" class="history-list"></div>
+          </div>
+        </section>
+
+        <!-- VIEW: SETTINGS -->
+        <section id="view-settings" class="view">
+          <div class="card">
+            <h2 id="settings-title"></h2>
+            <div class="setting-item">
+              <div>
+                <label for="setting-hijri" id="lbl-setting-hijri" class="setting-label"></label>
+                <p id="setting-hijri-desc" class="hint-text"></p>
+              </div>
+              <input type="checkbox" id="setting-hijri" checked />
+            </div>
+
+            <div class="setting-item">
+              <label for="setting-font" id="lbl-setting-font" class="setting-label"></label>
+              <select id="setting-font">
+                <option value="normal" id="opt-font-normal"></option>
+                <option value="large" id="opt-font-large"></option>
+              </select>
+            </div>
+
+            <div class="form-actions">
+              <button type="button" class="btn btn-primary" id="btn-save-settings"></button>
+            </div>
+          </div>
+        </section>
+
+        <!-- VIEW: MADAD (HELP) -->
+        <section id="view-help" class="view">
+          <div class="card">
+            <h2 id="help-title"></h2>
+            <h3 id="help-how-title" class="subheading"></h3>
+            <ul id="help-steps-list" class="bullet-list"></ul>
+            <div class="reference-box">
+              <p id="help-book-note"></p>
+              <a id="help-ref-link" target="_blank" rel="noopener noreferrer"></a>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <script src="lang/roman-urdu.js"></script>
+  <script src="fiqh.js"></script>
+  <script src="ask-ai.js"></script>
+  <script src="app.js"></script>
+  <script>
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.register("./sw.js").catch(() => {});
+    }
+  </script>
+</body>
+</html>
