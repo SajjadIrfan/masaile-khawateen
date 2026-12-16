@@ -1,19 +1,20 @@
 (function () {
-  const T = window.ROMAN_URDU;
   const F = window.FiqhCalculator;
 
   const STORAGE_HISTORY = "hanafi_calc_history_v1";
+  const STORAGE_BOOKMARKS = "hanafi_calc_bookmarks_v1";
   const STORAGE_SETTINGS = "hanafi_calc_settings_v1";
 
   let lastResult = null;
   let settings = loadSettings();
+  let T = settings.language === "en" ? window.ENGLISH : window.ROMAN_URDU;
 
   function loadSettings() {
     try {
       const raw = localStorage.getItem(STORAGE_SETTINGS);
       if (raw) return JSON.parse(raw);
     } catch (e) {}
-    return { showHijri: true, fontSize: "normal" };
+    return { showHijri: true, fontSize: "normal", language: "roman-urdu" };
   }
 
   function saveSettings() {
@@ -41,9 +42,11 @@
   }
 
   function applySettings() {
+    T = settings.language === "en" ? window.ENGLISH : window.ROMAN_URDU;
     document.body.classList.toggle("font-large", settings.fontSize === "large");
     document.getElementById("setting-hijri").checked = Boolean(settings.showHijri);
     document.getElementById("setting-font").value = settings.fontSize || "normal";
+    document.getElementById("setting-lang").value = settings.language || "roman-urdu";
   }
 
   function bindStaticText() {
@@ -59,6 +62,7 @@
     document.getElementById("nav-masail").textContent = T.nav.masail;
     document.getElementById("nav-calendar").textContent = T.nav.calendar;
     document.getElementById("nav-history").textContent = T.nav.history;
+    document.getElementById("nav-bookmarks").textContent = T.nav.bookmarks;
     document.getElementById("nav-settings").textContent = T.nav.settings;
     document.getElementById("nav-help").textContent = T.nav.help;
 
@@ -146,7 +150,18 @@
     document.getElementById("lbl-setting-font").textContent = T.settings.fontSize;
     document.getElementById("opt-font-normal").textContent = T.settings.fontNormal;
     document.getElementById("opt-font-large").textContent = T.settings.fontLarge;
+    document.getElementById("lbl-setting-lang").textContent = T.settings.language;
+    document.getElementById("opt-lang-ur").textContent = T.settings.langRomanUrdu;
+    document.getElementById("opt-lang-en").textContent = T.settings.langEnglish;
     document.getElementById("btn-save-settings").textContent = T.settings.save;
+
+    // Bookmarks
+    document.getElementById("bookmarks-title").textContent = T.bookmarks.title;
+    document.getElementById("bookmarks-desc").textContent = T.bookmarks.desc;
+    document.getElementById("lbl-bm-date").textContent = T.bookmarks.dateLabel;
+    document.getElementById("lbl-bm-note").textContent = T.bookmarks.noteLabel;
+    document.getElementById("bm-note").placeholder = T.bookmarks.notePlaceholder;
+    document.getElementById("btn-bm-add").textContent = T.bookmarks.addBtn;
 
     // Help
     document.getElementById("help-title").textContent = T.help.title;
@@ -186,6 +201,7 @@
 
     if (viewName === "calendar") renderCalendar();
     if (viewName === "history") renderHistory();
+    if (viewName === "bookmarks") renderBookmarks();
   }
 
   function updateDatePreview(inputId, previewId) {
@@ -282,6 +298,37 @@
       .join("");
   }
 
+  function renderBookmarks() {
+    const list = document.getElementById("bookmarks-list");
+    let items = [];
+    try { items = JSON.parse(localStorage.getItem(STORAGE_BOOKMARKS) || "[]"); } catch (e) {}
+    if (!items.length) {
+      list.innerHTML = `<p class="hint-text">${T.bookmarks.empty}</p>`;
+      return;
+    }
+    list.innerHTML = items
+      .map(
+        (bm) => `
+      <div class="history-item" style="display:flex;justify-content:space-between;align-items:center;gap:0.75rem;flex-wrap:wrap;">
+        <div>
+          <strong>${bm.dateFormatted}${settings.showHijri && bm.hijri ? ` (${bm.hijri})` : ""}</strong>
+          <div>${bm.note}</div>
+        </div>
+        <button type="button" class="btn btn-secondary btn-sm" data-bm-del="${bm.id}">${T.bookmarks.deleteBtn}</button>
+      </div>
+    `
+      )
+      .join("");
+    list.querySelectorAll("[data-bm-del]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const id = Number(btn.getAttribute("data-bm-del"));
+        const next = items.filter((x) => x.id !== id);
+        localStorage.setItem(STORAGE_BOOKMARKS, JSON.stringify(next));
+        renderBookmarks();
+      });
+    });
+  }
+
   function setupEvents() {
     document.getElementById("mobile-menu-btn").addEventListener("click", () => {
       document.getElementById("sidebar-nav").classList.toggle("open");
@@ -295,7 +342,7 @@
       card.addEventListener("click", () => switchView(card.dataset.goto));
     });
 
-    ["haiz-start", "haiz-end", "nifas-start", "nifas-end"].forEach((id) => {
+    ["haiz-start", "haiz-end", "nifas-start", "nifas-end", "bm-date"].forEach((id) => {
       document.getElementById(id).addEventListener("change", () => updateDatePreview(id, `${id}-preview`));
     });
 
@@ -393,9 +440,39 @@
     document.getElementById("btn-save-settings").addEventListener("click", () => {
       settings.showHijri = document.getElementById("setting-hijri").checked;
       settings.fontSize = document.getElementById("setting-font").value;
+      settings.language = document.getElementById("setting-lang").value;
       saveSettings();
       applySettings();
+      bindStaticText();
       showToast(T.messages.settingsSaved);
+    });
+
+    // Bookmarks Events
+    document.getElementById("bookmark-form").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const errBox = document.getElementById("bm-error");
+      errBox.classList.add("hidden");
+      const dateStr = document.getElementById("bm-date").value;
+      const note = document.getElementById("bm-note").value.trim();
+      const d = F.parseISODate(dateStr);
+      if (!d || !note) {
+        errBox.textContent = T.bookmarks.errMissing;
+        errBox.classList.remove("hidden");
+        return;
+      }
+      let items = [];
+      try { items = JSON.parse(localStorage.getItem(STORAGE_BOOKMARKS) || "[]"); } catch (err) {}
+      items.unshift({
+        id: Date.now(),
+        dateFormatted: F.formatDDMMYYYY(d),
+        hijri: F.formatHijri(d),
+        note
+      });
+      localStorage.setItem(STORAGE_BOOKMARKS, JSON.stringify(items));
+      document.getElementById("bookmark-form").reset();
+      document.getElementById("bm-date-preview").textContent = "";
+      renderBookmarks();
+      showToast(T.bookmarks.savedToast);
     });
 
     // Ask AI Events

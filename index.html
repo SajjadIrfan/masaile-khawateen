@@ -35,6 +35,7 @@
         <button class="nav-item" data-view="masail" id="nav-masail"></button>
         <button class="nav-item" data-view="calendar" id="nav-calendar"></button>
         <button class="nav-item" data-view="history" id="nav-history"></button>
+        <button class="nav-item" data-view="bookmarks" id="nav-bookmarks"></button>
         <button class="nav-item" data-view="settings" id="nav-settings"></button>
         <button class="nav-item" data-view="help" id="nav-help"></button>
       </nav>
@@ -265,6 +266,34 @@
           </div>
         </section>
 
+        <!-- VIEW: BOOKMARKS -->
+        <section id="view-bookmarks" class="view">
+          <div class="card">
+            <h2 id="bookmarks-title"></h2>
+            <p class="hint-text" id="bookmarks-desc"></p>
+            <form id="bookmark-form" class="calc-form" novalidate>
+              <div class="form-row">
+                <div class="form-group">
+                  <label for="bm-date" id="lbl-bm-date"></label>
+                  <input type="date" id="bm-date" required />
+                  <small class="date-preview" id="bm-date-preview"></small>
+                </div>
+                <div class="form-group">
+                  <label for="bm-note" id="lbl-bm-note"></label>
+                  <input type="text" id="bm-note" required />
+                </div>
+              </div>
+              <div id="bm-error" class="alert-error hidden"></div>
+              <div class="form-actions">
+                <button type="submit" class="btn btn-primary" id="btn-bm-add"></button>
+              </div>
+            </form>
+          </div>
+          <div class="card">
+            <div id="bookmarks-list" class="history-list"></div>
+          </div>
+        </section>
+
         <!-- VIEW: SETTINGS -->
         <section id="view-settings" class="view">
           <div class="card">
@@ -282,6 +311,14 @@
               <select id="setting-font">
                 <option value="normal" id="opt-font-normal"></option>
                 <option value="large" id="opt-font-large"></option>
+              </select>
+            </div>
+
+            <div class="setting-item">
+              <label for="setting-lang" id="lbl-setting-lang" class="setting-label"></label>
+              <select id="setting-lang">
+                <option value="roman-urdu" id="opt-lang-ur"></option>
+                <option value="en" id="opt-lang-en"></option>
               </select>
             </div>
 
@@ -308,6 +345,7 @@
   </div>
 
   <script src="lang/roman-urdu.js"></script>
+  <script src="lang/english.js"></script>
   <script src="fiqh.js"></script>
   <script src="ask-ai.js"></script>
   <script src="app.js"></script>

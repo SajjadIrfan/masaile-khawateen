@@ -7,7 +7,7 @@ window.ROMAN_URDU = {
     subtitle: "Khawateen ke sharai masail ka aasaan aur mustanad hisaab",
     referenceLabel: "Mustanad Kitab (PDF):",
     referenceTitle: "Haddiya-e-Khawateen (Shaykh Muhammad Usman)",
-    referenceUrl: "http://ia800508.us.archive.org/0/items/HaddiyaEKhawateenByShaykhMuhammadUsman/HaddiyaEKhawateenByShaykhMuhammadUsman.pdf"
+    referenceUrl: "https://ia800508.us.archive.org/0/items/HaddiyaEKhawateenByShaykhMuhammadUsman/HaddiyaEKhawateenByShaykhMuhammadUsman.pdf"
   },
   nav: {
     home: "Shuruat",
@@ -17,6 +17,7 @@ window.ROMAN_URDU = {
     masail: "Hanafi Masail",
     calendar: "Tareekhon Ka Calendar",
     history: "Pichla Record",
+    bookmarks: "Bookmarks (Tareekhein)",
     settings: "Settings",
     help: "Madad",
     askAi: "Ask AI (Masla Poochein)"
@@ -135,7 +136,22 @@ window.ROMAN_URDU = {
     fontSize: "Likhai Ka Size",
     fontNormal: "Aam (Normal)",
     fontLarge: "Bada (Large)",
+    language: "Zabaan (Language)",
+    langRomanUrdu: "Roman Urdu",
+    langEnglish: "English",
     save: "Settings Mehfooz Karein"
+  },
+  bookmarks: {
+    title: "Bookmarks (Zaroori Tareekhein)",
+    desc: "Apni aham tareekhein (jaise Haiz shuru, Paaki, ya koi yaad-dahani) yahan mehfooz karein.",
+    dateLabel: "Tareekh",
+    noteLabel: "Yaad-Dahani / Tafseel",
+    notePlaceholder: "Maslan: Haiz shuru hua, ya Paaki ki tareekh...",
+    addBtn: "Bookmark Mehfooz Karein",
+    empty: "Abhi koi bookmark mehfooz nahi hai.",
+    deleteBtn: "Hatayein",
+    savedToast: "Bookmark mehfooz kar liya gaya hai.",
+    errMissing: "Baraye meherbani tareekh aur tafseel dono darj karein."
   },
   help: {
     title: "Madad (Help)",
