@@ -1,49 +1,150 @@
 (function () {
   const F = window.FiqhCalculator;
+  if (!F) {
+    console.error("FiqhCalculator failed to load.");
+    return;
+  }
 
   const STORAGE_HISTORY = "hanafi_calc_history_v1";
   const STORAGE_BOOKMARKS = "hanafi_calc_bookmarks_v1";
   const STORAGE_SETTINGS = "hanafi_calc_settings_v1";
+  const STORAGE_LAST_CAL = "hanafi_calc_last_result_v1";
 
-  let lastResult = null;
+  let lastHaizResult = null;
+  let lastHaizSaved = false;
+  let lastNifasResult = null;
+  let lastNifasSaved = false;
+  let lastCalendarResult = loadLastCalendarResult();
+  let toastTimer = null;
+
   let settings = loadSettings();
-  let T = settings.language === "en" ? window.ENGLISH : window.ROMAN_URDU;
+  let T = getLangPack();
+
+  function getLangPack() {
+    return (settings.language === "en" && window.ENGLISH)
+      ? window.ENGLISH
+      : window.ROMAN_URDU;
+  }
+
+  function escapeHtml(str) {
+    return String(str ?? "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/\x22/g, "&quot;")
+      .replace(/\x27/g, "&#39;");
+  }
+
+  function storageGet(key, fallback) {
+    try {
+      const raw = localStorage.getItem(key);
+      return raw ? JSON.parse(raw) : fallback;
+    } catch (e) {
+      return fallback;
+    }
+  }
+
+  function storageSet(key, value) {
+    try {
+      localStorage.setItem(key, JSON.stringify(value));
+      return true;
+    } catch (e) {
+      showToast((T && T.messages && T.messages.storageError) || "Storage error.");
+      return false;
+    }
+  }
 
   function loadSettings() {
-    try {
-      const raw = localStorage.getItem(STORAGE_SETTINGS);
-      if (raw) return JSON.parse(raw);
-    } catch (e) {}
+    const saved = storageGet(STORAGE_SETTINGS, null);
+    if (saved && typeof saved === "object") {
+      return {
+        showHijri: saved.showHijri !== undefined ? Boolean(saved.showHijri) : true,
+        fontSize: saved.fontSize === "large" ? "large" : "normal",
+        language: saved.language === "en" ? "en" : "roman-urdu"
+      };
+    }
     return { showHijri: true, fontSize: "normal", language: "roman-urdu" };
   }
 
   function saveSettings() {
-    localStorage.setItem(STORAGE_SETTINGS, JSON.stringify(settings));
+    storageSet(STORAGE_SETTINGS, settings);
   }
 
   function loadHistory() {
-    try {
-      const raw = localStorage.getItem(STORAGE_HISTORY);
-      return raw ? JSON.parse(raw) : [];
-    } catch (e) {
-      return [];
-    }
+    const items = storageGet(STORAGE_HISTORY, []);
+    return Array.isArray(items) ? items : [];
   }
 
   function saveHistory(items) {
-    localStorage.setItem(STORAGE_HISTORY, JSON.stringify(items));
+    return storageSet(STORAGE_HISTORY, items);
+  }
+
+  function loadBookmarks() {
+    const items = storageGet(STORAGE_BOOKMARKS, []);
+    return Array.isArray(items) ? items : [];
+  }
+
+  function saveBookmarks(items) {
+    return storageSet(STORAGE_BOOKMARKS, items);
+  }
+
+  function saveLastCalendarResult(res) {
+    lastCalendarResult = res;
+    if (!res || !res.startDate) {
+      try { localStorage.removeItem(STORAGE_LAST_CAL); } catch (e) {}
+      return;
+    }
+    const startISO = `${res.startDate.getFullYear()}-${String(res.startDate.getMonth() + 1).padStart(2, "0")}-${String(res.startDate.getDate()).padStart(2, "0")}`;
+    storageSet(STORAGE_LAST_CAL, {
+      type: res.type,
+      startISO,
+      totalDays: res.totalDays,
+      haizDays: res.haizDays || 0,
+      nifasDays: res.nifasDays || 0,
+      isComplexCase: Boolean(res.isComplexCase)
+    });
+  }
+
+  function loadLastCalendarResult() {
+    const raw = storageGet(STORAGE_LAST_CAL, null);
+    if (!raw || !raw.startISO || !F) return null;
+    const startDate = F.parseISODate(raw.startISO);
+    if (!startDate) return null;
+    return {
+      type: raw.type,
+      startDate,
+      totalDays: Number(raw.totalDays) || 0,
+      haizDays: Number(raw.haizDays) || 0,
+      nifasDays: Number(raw.nifasDays) || 0,
+      isComplexCase: Boolean(raw.isComplexCase)
+    };
   }
 
   function showToast(msg) {
     const toast = document.getElementById("toast");
+    if (!toast) return;
+    if (toastTimer) clearTimeout(toastTimer);
     toast.textContent = msg;
     toast.classList.remove("hidden");
-    setTimeout(() => toast.classList.add("hidden"), 3000);
+    toastTimer = setTimeout(() => {
+      toast.classList.add("hidden");
+      toastTimer = null;
+    }, 3000);
+  }
+
+  function setMenuOpen(open) {
+    const sidebar = document.getElementById("sidebar-nav");
+    const menuBtn = document.getElementById("mobile-menu-btn");
+    if (sidebar) sidebar.classList.toggle("open", open);
+    if (menuBtn) menuBtn.setAttribute("aria-expanded", String(Boolean(open)));
   }
 
   function applySettings() {
-    T = settings.language === "en" ? window.ENGLISH : window.ROMAN_URDU;
-    document.body.classList.toggle("font-large", settings.fontSize === "large");
+    T = getLangPack();
+    const isLarge = settings.fontSize === "large";
+    document.documentElement.lang = settings.language === "en" ? "en" : "ur-Latn";
+    document.documentElement.classList.toggle("font-large", isLarge);
+    document.body.classList.toggle("font-large", isLarge);
     document.getElementById("setting-hijri").checked = Boolean(settings.showHijri);
     document.getElementById("setting-font").value = settings.fontSize || "normal";
     document.getElementById("setting-lang").value = settings.language || "roman-urdu";
@@ -115,14 +216,15 @@
     document.getElementById("istihaza-title").textContent = T.istihaza.title;
     document.getElementById("istihaza-intro").textContent = T.istihaza.intro;
     document.getElementById("istihaza-rules-title").textContent = T.istihaza.rulesTitle;
-    const istihazaList = document.getElementById("istihaza-rules-list");
-    istihazaList.innerHTML = T.istihaza.rules.map((r) => `<li>${r}</li>`).join("");
+    document.getElementById("istihaza-rules-list").innerHTML = T.istihaza.rules
+      .map((r) => `<li>${escapeHtml(r)}</li>`)
+      .join("");
 
     // Masail
     document.getElementById("masail-title").textContent = T.masail.title;
     document.getElementById("masail-intro").textContent = T.masail.intro;
     document.getElementById("masail-list").innerHTML = T.masail.items
-      .map((item) => `<div class="faq-item"><h4>${item.q}</h4><p>${item.a}</p></div>`)
+      .map((item) => `<div class="faq-item"><h4>${escapeHtml(item.q)}</h4><p>${escapeHtml(item.a)}</p></div>`)
       .join("");
     document.getElementById("masail-ref-label").textContent = T.app.referenceLabel + " ";
     const masailLink = document.getElementById("masail-ref-link");
@@ -133,10 +235,9 @@
     document.getElementById("calendar-title").textContent = T.calendar.title;
     document.getElementById("calendar-desc").textContent = T.calendar.desc;
     document.getElementById("calendar-legend").innerHTML = `
-      <span class="legend-badge badge-haiz">${T.calendar.legendHaiz}</span>
-      <span class="legend-badge badge-nifas">${T.calendar.legendNifas}</span>
-      <span class="legend-badge badge-istihaza">${T.calendar.legendIstihaza}</span>
-      <span class="legend-badge badge-purity">${T.calendar.legendPurity}</span>
+      <span class="legend-badge badge-haiz">${escapeHtml(T.calendar.legendHaiz)}</span>
+      <span class="legend-badge badge-nifas">${escapeHtml(T.calendar.legendNifas)}</span>
+      <span class="legend-badge badge-istihaza">${escapeHtml(T.calendar.legendIstihaza)}</span>
     `;
 
     // History
@@ -167,7 +268,7 @@
     document.getElementById("help-title").textContent = T.help.title;
     document.getElementById("help-how-title").textContent = T.help.howToUseTitle;
     document.getElementById("help-steps-list").innerHTML = T.help.steps
-      .map((s) => `<li>${s}</li>`)
+      .map((s) => `<li>${escapeHtml(s)}</li>`)
       .join("");
     document.getElementById("help-book-note").textContent = T.help.bookNote;
     const helpLink = document.getElementById("help-ref-link");
@@ -188,6 +289,12 @@
     document.getElementById("ask-ai-namaz-title").textContent = T.askAi.namazTitle;
   }
 
+  function refreshAllDatePreviews() {
+    ["haiz-start", "haiz-end", "nifas-start", "nifas-end", "bm-date"].forEach((id) => {
+      updateDatePreview(id, `${id}-preview`);
+    });
+  }
+
   function switchView(viewName) {
     document.querySelectorAll(".view").forEach((v) => v.classList.remove("active"));
     document.querySelectorAll(".nav-item").forEach((n) => n.classList.remove("active"));
@@ -197,7 +304,7 @@
     if (target) target.classList.add("active");
     if (navBtn) navBtn.classList.add("active");
 
-    document.getElementById("sidebar-nav").classList.remove("open");
+    setMenuOpen(false);
 
     if (viewName === "calendar") renderCalendar();
     if (viewName === "history") renderHistory();
@@ -205,16 +312,17 @@
   }
 
   function updateDatePreview(inputId, previewId) {
-    const val = document.getElementById(inputId).value;
+    const el = document.getElementById(inputId);
     const preview = document.getElementById(previewId);
-    const d = F.parseISODate(val);
+    if (!el || !preview) return;
+    const d = F.parseISODate(el.value);
     if (!d) {
       preview.textContent = "";
       return;
     }
     let text = F.formatDDMMYYYY(d);
     if (settings.showHijri) {
-      const hijri = F.formatHijri(d);
+      const hijri = F.formatHijri(d, settings.language);
       if (hijri) text += ` (${T.form.hijriPreview} ${hijri})`;
     }
     preview.textContent = text;
@@ -228,50 +336,68 @@
     const primaryLabel = res.type === "haiz" ? T.result.haizDays : T.result.nifasDays;
     const primaryVal = res.type === "haiz" ? res.haizDays : res.nifasDays;
 
-    stats.innerHTML = `
-      <div class="stat-box">
-        <div class="stat-label">${T.result.totalDays}</div>
-        <div class="stat-value">${res.totalDays}</div>
-      </div>
-      <div class="stat-box">
-        <div class="stat-label">${primaryLabel}</div>
-        <div class="stat-value">${primaryVal}</div>
-      </div>
-      <div class="stat-box">
-        <div class="stat-label">${T.result.istihazaDays}</div>
-        <div class="stat-value">${res.istihazaDays}</div>
-      </div>
-      <div class="stat-box">
-        <div class="stat-label">${T.result.status}</div>
-        <div class="stat-value" style="font-size:1rem">${res.statusText}</div>
-      </div>
-    `;
+    if (res.isComplexCase) {
+      stats.innerHTML = `
+        <div class="stat-box">
+          <div class="stat-label">${escapeHtml(T.result.totalDays)}</div>
+          <div class="stat-value">${escapeHtml(res.totalDays)}</div>
+        </div>
+        <div class="stat-box stat-box-warning">
+          <div class="stat-label">${escapeHtml(T.result.status)}</div>
+          <div class="stat-value" style="font-size:1rem">${escapeHtml(res.statusText)}</div>
+        </div>
+      `;
+    } else {
+      stats.innerHTML = `
+        <div class="stat-box">
+          <div class="stat-label">${escapeHtml(T.result.totalDays)}</div>
+          <div class="stat-value">${escapeHtml(res.totalDays)}</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">${escapeHtml(primaryLabel)}</div>
+          <div class="stat-value">${escapeHtml(primaryVal)}</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">${escapeHtml(T.result.istihazaDays)}</div>
+          <div class="stat-value">${escapeHtml(res.istihazaDays)}</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">${escapeHtml(T.result.status)}</div>
+          <div class="stat-value" style="font-size:1rem">${escapeHtml(res.statusText)}</div>
+        </div>
+      `;
+    }
 
-    list.innerHTML = res.explanations.map((e) => `<li>${e}</li>`).join("");
+    list.innerHTML = res.explanations.map((e) => `<li>${escapeHtml(e)}</li>`).join("");
     card.classList.remove("hidden");
   }
 
   function renderCalendar() {
     const container = document.getElementById("calendar-container");
-    if (!lastResult) {
-      container.innerHTML = `<p class="hint-text">${T.calendar.noData}</p>`;
+    if (!lastCalendarResult) {
+      container.innerHTML = `<p class="hint-text">${escapeHtml(T.calendar.noData)}</p>`;
       return;
     }
 
-    const primaryDays = lastResult.type === "haiz" ? lastResult.haizDays : lastResult.nifasDays;
-    const primaryClass = lastResult.type === "haiz" ? "badge-haiz" : "badge-nifas";
-    const primaryLabel = lastResult.type === "haiz" ? T.calendar.legendHaiz : T.calendar.legendNifas;
+    if (lastCalendarResult.isComplexCase) {
+      container.innerHTML = `<div class="alert-error" style="grid-column:1 / -1;">${escapeHtml(T.calendar.complexNote)}</div>`;
+      return;
+    }
+
+    const primaryDays = lastCalendarResult.type === "haiz" ? lastCalendarResult.haizDays : lastCalendarResult.nifasDays;
+    const primaryClass = lastCalendarResult.type === "haiz" ? "badge-haiz" : "badge-nifas";
+    const primaryLabel = lastCalendarResult.type === "haiz" ? T.calendar.legendHaiz : T.calendar.legendNifas;
 
     let html = "";
-    for (let i = 0; i < lastResult.totalDays; i++) {
-      const d = F.addDays(lastResult.startDate, i);
+    for (let i = 0; i < lastCalendarResult.totalDays; i++) {
+      const d = F.addDays(lastCalendarResult.startDate, i);
       const isPrimary = i < primaryDays;
       const cls = isPrimary ? primaryClass : "badge-istihaza";
       const lbl = isPrimary ? primaryLabel : T.calendar.legendIstihaza;
       html += `
         <div class="cal-day ${cls}">
-          <strong>${F.formatDDMMYYYY(d)}</strong>
-          <span>${lbl}</span>
+          <strong>${escapeHtml(F.formatDDMMYYYY(d))}</strong>
+          <span>${escapeHtml(lbl)}</span>
         </div>
       `;
     }
@@ -282,56 +408,182 @@
     const list = document.getElementById("history-list");
     const items = loadHistory();
     if (!items.length) {
-      list.innerHTML = `<p class="hint-text">${T.history.empty}</p>`;
+      list.innerHTML = `<p class="hint-text">${escapeHtml(T.history.empty)}</p>`;
       return;
     }
     list.innerHTML = items
       .map(
-        (item) => `
-      <div class="history-item">
-        <strong>${item.type === "haiz" ? T.history.typeHaiz : T.history.typeNifas}</strong>
-        <div>${T.history.dateRange}: ${item.startFormatted} — ${item.endFormatted}</div>
-        <div>${T.history.daysSummary}: ${item.statusText} (${T.result.totalDays}: ${item.totalDays})</div>
+        (item, idx) => `
+      <div class="history-item history-item-row">
+        <div>
+          <strong>${escapeHtml(item.type === "haiz" ? T.history.typeHaiz : T.history.typeNifas)}</strong>
+          <div>${escapeHtml(T.history.dateRange)}: ${escapeHtml(item.startFormatted)} — ${escapeHtml(item.endFormatted)}</div>
+          <div>${escapeHtml(T.history.daysSummary)}: ${escapeHtml(item.statusText)} (${escapeHtml(T.result.totalDays)}: ${escapeHtml(item.totalDays)})</div>
+          ${item.notes ? `<div class="history-note">${escapeHtml(item.notes)}</div>` : ""}
+        </div>
+        <button type="button" class="btn btn-secondary btn-sm" data-hist-del="${idx}">${escapeHtml(T.bookmarks.deleteBtn)}</button>
       </div>
     `
       )
       .join("");
+
+    list.querySelectorAll("[data-hist-del]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const idx = Number(btn.getAttribute("data-hist-del"));
+        const current = loadHistory();
+        current.splice(idx, 1);
+        saveHistory(current);
+        renderHistory();
+      });
+    });
   }
 
   function renderBookmarks() {
     const list = document.getElementById("bookmarks-list");
-    let items = [];
-    try { items = JSON.parse(localStorage.getItem(STORAGE_BOOKMARKS) || "[]"); } catch (e) {}
+    const items = loadBookmarks();
     if (!items.length) {
-      list.innerHTML = `<p class="hint-text">${T.bookmarks.empty}</p>`;
+      list.innerHTML = `<p class="hint-text">${escapeHtml(T.bookmarks.empty)}</p>`;
       return;
     }
     list.innerHTML = items
-      .map(
-        (bm) => `
-      <div class="history-item" style="display:flex;justify-content:space-between;align-items:center;gap:0.75rem;flex-wrap:wrap;">
+      .map((bm) => {
+        const bmDate = bm.dateISO ? F.parseISODate(bm.dateISO) : null;
+        const hijriText = settings.showHijri
+          ? (bmDate ? F.formatHijri(bmDate, settings.language) : (bm.hijri || ""))
+          : "";
+        return `
+      <div class="history-item history-item-row">
         <div>
-          <strong>${bm.dateFormatted}${settings.showHijri && bm.hijri ? ` (${bm.hijri})` : ""}</strong>
-          <div>${bm.note}</div>
+          <strong>${escapeHtml(bm.dateFormatted)}${hijriText ? ` (${escapeHtml(hijriText)})` : ""}</strong>
+          <div>${escapeHtml(bm.note)}</div>
         </div>
-        <button type="button" class="btn btn-secondary btn-sm" data-bm-del="${bm.id}">${T.bookmarks.deleteBtn}</button>
+        <button type="button" class="btn btn-secondary btn-sm" data-bm-del="${escapeHtml(bm.id)}">${escapeHtml(T.bookmarks.deleteBtn)}</button>
       </div>
-    `
-      )
+    `;
+      })
       .join("");
+
     list.querySelectorAll("[data-bm-del]").forEach((btn) => {
       btn.addEventListener("click", () => {
         const id = Number(btn.getAttribute("data-bm-del"));
-        const next = items.filter((x) => x.id !== id);
-        localStorage.setItem(STORAGE_BOOKMARKS, JSON.stringify(next));
+        const next = loadBookmarks().filter((x) => x.id !== id);
+        saveBookmarks(next);
         renderBookmarks();
       });
     });
   }
 
+  function syncFirstTimeToggle(checkboxId, habitInputId) {
+    const cb = document.getElementById(checkboxId);
+    const input = document.getElementById(habitInputId);
+    if (!cb || !input) return;
+    input.disabled = cb.checked;
+    if (cb.checked) input.value = "";
+  }
+
+  function runHaizCalculation(silent) {
+    const errBox = document.getElementById("haiz-error");
+    errBox.classList.add("hidden");
+
+    const res = F.calculateHaiz({
+      startStr: document.getElementById("haiz-start").value,
+      endStr: document.getElementById("haiz-end").value,
+      previousHabit: document.getElementById("haiz-habit").value,
+      purityDays: document.getElementById("haiz-purity").value,
+      isFirstTime: document.getElementById("haiz-first-time").checked,
+      notes: document.getElementById("haiz-notes").value,
+      lang: settings.language
+    });
+
+    if (res.error) {
+      errBox.textContent = res.error;
+      errBox.classList.remove("hidden");
+      document.getElementById("haiz-result-card").classList.add("hidden");
+      return;
+    }
+
+    lastHaizResult = res;
+    if (!silent) lastHaizSaved = false;
+    saveLastCalendarResult(res);
+    renderResult("haiz", res);
+    if (!silent) showToast(T.messages.haizReady);
+  }
+
+  function runNifasCalculation(silent) {
+    const errBox = document.getElementById("nifas-error");
+    errBox.classList.add("hidden");
+
+    const res = F.calculateNifas({
+      startStr: document.getElementById("nifas-start").value,
+      endStr: document.getElementById("nifas-end").value,
+      previousHabit: document.getElementById("nifas-habit").value,
+      isFirstTime: document.getElementById("nifas-first-time").checked,
+      lang: settings.language
+    });
+
+    if (res.error) {
+      errBox.textContent = res.error;
+      errBox.classList.remove("hidden");
+      document.getElementById("nifas-result-card").classList.add("hidden");
+      return;
+    }
+
+    lastNifasResult = res;
+    if (!silent) lastNifasSaved = false;
+    saveLastCalendarResult(res);
+    renderResult("nifas", res);
+    if (!silent) showToast(T.messages.nifasReady);
+  }
+
+  function runAskAI() {
+    const errBox = document.getElementById("ask-ai-error");
+    const resCard = document.getElementById("ask-ai-result-card");
+    errBox.classList.add("hidden");
+
+    if (!window.AskAIAnalyzer || typeof window.AskAIAnalyzer.analyze !== "function") {
+      errBox.textContent = T.askAi.errModuleMissing;
+      errBox.classList.remove("hidden");
+      resCard.classList.add("hidden");
+      return;
+    }
+
+    const text = document.getElementById("ask-ai-input").value;
+    const out = window.AskAIAnalyzer.analyze(text, settings.language);
+
+    if (out.error) {
+      errBox.textContent = out.error;
+      errBox.classList.remove("hidden");
+      resCard.classList.add("hidden");
+      return;
+    }
+
+    document.getElementById("ask-ai-summary-text").textContent = out.summary;
+    document.getElementById("ask-ai-namaz-text").textContent = out.namazNote;
+    document.getElementById("ask-ai-episodes-list").innerHTML = out.episodes
+      .map(
+        (ep) => `
+      <div class="faq-item">
+        <div class="episode-header">
+          <h4>${escapeHtml(ep.title)}</h4>
+          <span class="legend-badge ${escapeHtml(ep.badgeClass)}">${escapeHtml(ep.badge)}</span>
+        </div>
+        <p>${escapeHtml(ep.explanation)}</p>
+      </div>
+    `
+      )
+      .join("");
+
+    resCard.classList.remove("hidden");
+  }
+
   function setupEvents() {
     document.getElementById("mobile-menu-btn").addEventListener("click", () => {
-      document.getElementById("sidebar-nav").classList.toggle("open");
+      const sidebar = document.getElementById("sidebar-nav");
+      setMenuOpen(!sidebar.classList.contains("open"));
+    });
+
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") setMenuOpen(false);
     });
 
     document.querySelectorAll(".nav-item").forEach((btn) => {
@@ -340,98 +592,108 @@
 
     document.querySelectorAll(".action-card").forEach((card) => {
       card.addEventListener("click", () => switchView(card.dataset.goto));
+      card.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          switchView(card.dataset.goto);
+        }
+      });
     });
 
     ["haiz-start", "haiz-end", "nifas-start", "nifas-end", "bm-date"].forEach((id) => {
       document.getElementById(id).addEventListener("change", () => updateDatePreview(id, `${id}-preview`));
     });
 
+    document.getElementById("haiz-first-time").addEventListener("change", () => {
+      syncFirstTimeToggle("haiz-first-time", "haiz-habit");
+    });
+
+    document.getElementById("nifas-first-time").addEventListener("change", () => {
+      syncFirstTimeToggle("nifas-first-time", "nifas-habit");
+    });
+
     // Haiz Form
     document.getElementById("haiz-form").addEventListener("submit", (e) => {
       e.preventDefault();
-      const errBox = document.getElementById("haiz-error");
-      errBox.classList.add("hidden");
-
-      const res = F.calculateHaiz({
-        startStr: document.getElementById("haiz-start").value,
-        endStr: document.getElementById("haiz-end").value,
-        previousHabit: document.getElementById("haiz-habit").value,
-        purityDays: document.getElementById("haiz-purity").value,
-        isFirstTime: document.getElementById("haiz-first-time").checked,
-        notes: document.getElementById("haiz-notes").value
-      });
-
-      if (res.error) {
-        errBox.textContent = res.error;
-        errBox.classList.remove("hidden");
-        document.getElementById("haiz-result-card").classList.add("hidden");
-        return;
-      }
-
-      lastResult = res;
-      renderResult("haiz", res);
-      showToast(T.messages.haizReady);
+      runHaizCalculation(false);
     });
 
     document.getElementById("btn-haiz-reset").addEventListener("click", () => {
       document.getElementById("haiz-form").reset();
+      syncFirstTimeToggle("haiz-first-time", "haiz-habit");
       document.getElementById("haiz-error").classList.add("hidden");
       document.getElementById("haiz-result-card").classList.add("hidden");
       document.getElementById("haiz-start-preview").textContent = "";
       document.getElementById("haiz-end-preview").textContent = "";
+      lastHaizResult = null;
+      lastHaizSaved = false;
     });
 
     // Nifas Form
     document.getElementById("nifas-form").addEventListener("submit", (e) => {
       e.preventDefault();
-      const errBox = document.getElementById("nifas-error");
-      errBox.classList.add("hidden");
-
-      const res = F.calculateNifas({
-        startStr: document.getElementById("nifas-start").value,
-        endStr: document.getElementById("nifas-end").value,
-        previousHabit: document.getElementById("nifas-habit").value,
-        isFirstTime: document.getElementById("nifas-first-time").checked
-      });
-
-      if (res.error) {
-        errBox.textContent = res.error;
-        errBox.classList.remove("hidden");
-        document.getElementById("nifas-result-card").classList.add("hidden");
-        return;
-      }
-
-      lastResult = res;
-      renderResult("nifas", res);
-      showToast(T.messages.nifasReady);
+      runNifasCalculation(false);
     });
 
     document.getElementById("btn-nifas-reset").addEventListener("click", () => {
       document.getElementById("nifas-form").reset();
+      syncFirstTimeToggle("nifas-first-time", "nifas-habit");
       document.getElementById("nifas-error").classList.add("hidden");
       document.getElementById("nifas-result-card").classList.add("hidden");
       document.getElementById("nifas-start-preview").textContent = "";
       document.getElementById("nifas-end-preview").textContent = "";
+      lastNifasResult = null;
+      lastNifasSaved = false;
     });
 
-    // Save to History
-    ["btn-haiz-save", "btn-nifas-save"].forEach((id) => {
-      document.getElementById(id).addEventListener("click", () => {
-        if (!lastResult) return;
-        const items = loadHistory();
-        items.unshift({
-          type: lastResult.type,
-          startFormatted: lastResult.startFormatted,
-          endFormatted: lastResult.endFormatted,
-          totalDays: lastResult.totalDays,
-          statusText: lastResult.statusText
-        });
-        saveHistory(items);
-        showToast(T.result.savedToast);
+    // Separate Save to History handlers
+    document.getElementById("btn-haiz-save").addEventListener("click", () => {
+      if (!lastHaizResult) return;
+      if (lastHaizSaved) {
+        showToast(T.result.alreadySavedToast);
+        return;
+      }
+      const items = loadHistory();
+      items.unshift({
+        id: Date.now(),
+        type: lastHaizResult.type,
+        startFormatted: lastHaizResult.startFormatted,
+        endFormatted: lastHaizResult.endFormatted,
+        totalDays: lastHaizResult.totalDays,
+        statusText: lastHaizResult.statusText,
+        notes: (lastHaizResult.notes || "").trim()
       });
+      if (saveHistory(items)) {
+        lastHaizSaved = true;
+        showToast(T.result.savedToast);
+      }
+    });
+
+    document.getElementById("btn-nifas-save").addEventListener("click", () => {
+      if (!lastNifasResult) return;
+      if (lastNifasSaved) {
+        showToast(T.result.alreadySavedToast);
+        return;
+      }
+      const items = loadHistory();
+      items.unshift({
+        id: Date.now(),
+        type: lastNifasResult.type,
+        startFormatted: lastNifasResult.startFormatted,
+        endFormatted: lastNifasResult.endFormatted,
+        totalDays: lastNifasResult.totalDays,
+        statusText: lastNifasResult.statusText
+      });
+      if (saveHistory(items)) {
+        lastNifasSaved = true;
+        showToast(T.result.savedToast);
+      }
     });
 
     document.getElementById("btn-clear-history").addEventListener("click", () => {
+      const items = loadHistory();
+      if (!items.length) return;
+      if (!window.confirm(T.history.confirmClear)) return;
       saveHistory([]);
       renderHistory();
       showToast(T.messages.historyCleared);
@@ -444,6 +706,20 @@
       saveSettings();
       applySettings();
       bindStaticText();
+      refreshAllDatePreviews();
+
+      if (lastHaizResult && !document.getElementById("haiz-result-card").classList.contains("hidden")) {
+        runHaizCalculation(true);
+      }
+      if (lastNifasResult && !document.getElementById("nifas-result-card").classList.contains("hidden")) {
+        runNifasCalculation(true);
+      }
+      if (!document.getElementById("ask-ai-result-card").classList.contains("hidden")) {
+        runAskAI();
+      }
+      renderCalendar();
+      renderHistory();
+      renderBookmarks();
       showToast(T.messages.settingsSaved);
     });
 
@@ -460,19 +736,20 @@
         errBox.classList.remove("hidden");
         return;
       }
-      let items = [];
-      try { items = JSON.parse(localStorage.getItem(STORAGE_BOOKMARKS) || "[]"); } catch (err) {}
+      const items = loadBookmarks();
       items.unshift({
         id: Date.now(),
+        dateISO: dateStr,
         dateFormatted: F.formatDDMMYYYY(d),
-        hijri: F.formatHijri(d),
+        hijri: F.formatHijri(d, settings.language),
         note
       });
-      localStorage.setItem(STORAGE_BOOKMARKS, JSON.stringify(items));
-      document.getElementById("bookmark-form").reset();
-      document.getElementById("bm-date-preview").textContent = "";
-      renderBookmarks();
-      showToast(T.bookmarks.savedToast);
+      if (saveBookmarks(items)) {
+        document.getElementById("bookmark-form").reset();
+        document.getElementById("bm-date-preview").textContent = "";
+        renderBookmarks();
+        showToast(T.bookmarks.savedToast);
+      }
     });
 
     // Ask AI Events
@@ -489,41 +766,11 @@
 
     document.getElementById("ask-ai-form").addEventListener("submit", (e) => {
       e.preventDefault();
-      const errBox = document.getElementById("ask-ai-error");
-      const resCard = document.getElementById("ask-ai-result-card");
-      errBox.classList.add("hidden");
-
-      const text = document.getElementById("ask-ai-input").value;
-      const out = window.AskAIAnalyzer.analyze(text);
-
-      if (out.error) {
-        errBox.textContent = out.error;
-        errBox.classList.remove("hidden");
-        resCard.classList.add("hidden");
-        return;
-      }
-
-      document.getElementById("ask-ai-summary-text").textContent = out.summary;
-      document.getElementById("ask-ai-namaz-text").textContent = out.namazNote;
-      document.getElementById("ask-ai-episodes-list").innerHTML = out.episodes
-        .map(
-          (ep) => `
-        <div class="faq-item">
-          <div style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;flex-wrap:wrap;margin-bottom:0.4rem;">
-            <h4 style="margin:0;">${ep.title}</h4>
-            <span class="legend-badge ${ep.badgeClass}">${ep.badge}</span>
-          </div>
-          <p>${ep.explanation}</p>
-        </div>
-      `
-        )
-        .join("");
-
-      resCard.classList.remove("hidden");
+      runAskAI();
     });
   }
 
-  bindStaticText();
   applySettings();
+  bindStaticText();
   setupEvents();
 })();

@@ -2,11 +2,16 @@
   "id": "./index.html",
   "name": "Hanafi Haiz & Istihaza Calculator",
   "short_name": "Haiz Calculator",
-  "description": "Khawateen ke sharai masail (Haiz, Nifas, Istihaza) ka Roman Urdu mein hisaab.",
+  "description": "Authentic Hanafi Fiqh calculator for Haiz, Nifas, and Istihaza rulings in Roman Urdu and English.",
+  "lang": "en",
+  "dir": "ltr",
+  "categories": [
+    "utilities",
+    "lifestyle"
+  ],
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
-  "display_override": ["standalone", "fullscreen"],
   "background_color": "#f6f8f7",
   "theme_color": "#1f6f5c",
   "orientation": "portrait",
@@ -21,21 +26,13 @@
       "src": "./App%20icon/icon-512.png",
       "sizes": "512x512",
       "type": "image/png",
-      "purpose": "any maskable"
-    }
-  ],
-  "screenshots": [
-    {
-      "src": "./App%20icon/screenshot-mobile.png",
-      "sizes": "540x720",
-      "type": "image/png",
-      "form_factor": "narrow"
+      "purpose": "any"
     },
     {
-      "src": "./App%20icon/screenshot-desktop.png",
-      "sizes": "1280x720",
+      "src": "./App%20icon/icon-512.png",
+      "sizes": "512x512",
       "type": "image/png",
-      "form_factor": "wide"
+      "purpose": "maskable"
     }
   ]
 }

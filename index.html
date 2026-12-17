@@ -1,10 +1,13 @@
 <!DOCTYPE html>
-<html lang="en" dir="ltr">
+<html lang="ur-Latn" dir="ltr">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#1f6f5c" />
+  <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./App%20icon/icon-192.png" />
+  <link rel="apple-touch-icon" href="./App%20icon/icon-192.png" />
   <link rel="manifest" href="manifest.json" />
   <title>Hanafi Haiz &amp; Istihaza Calculator</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -22,7 +25,7 @@
           <p id="app-subtitle" class="subtitle"></p>
         </div>
       </div>
-      <button id="mobile-menu-btn" class="mobile-menu-btn" aria-label="Menu">☰</button>
+      <button id="mobile-menu-btn" class="mobile-menu-btn" aria-label="Menu" aria-expanded="false" aria-controls="sidebar-nav">☰</button>
     </header>
 
     <div class="main-layout">
@@ -53,15 +56,15 @@
 
           <h3 id="home-quick-start" class="section-heading"></h3>
           <div class="card-grid">
-            <div class="card action-card" data-goto="haiz">
+            <div class="card action-card" data-goto="haiz" role="button" tabindex="0">
               <h4 id="home-haiz-title"></h4>
               <p id="home-haiz-desc"></p>
             </div>
-            <div class="card action-card" data-goto="nifas">
+            <div class="card action-card" data-goto="nifas" role="button" tabindex="0">
               <h4 id="home-nifas-title"></h4>
               <p id="home-nifas-desc"></p>
             </div>
-            <div class="card action-card" data-goto="istihaza">
+            <div class="card action-card" data-goto="istihaza" role="button" tabindex="0">
               <h4 id="home-istihaza-title"></h4>
               <p id="home-istihaza-desc"></p>
             </div>
@@ -96,11 +99,11 @@
               <div class="form-row">
                 <div class="form-group">
                   <label for="haiz-habit" id="lbl-haiz-habit"></label>
-                  <input type="number" id="haiz-habit" min="3" max="10" />
+                  <input type="number" id="haiz-habit" min="3" max="10" step="1" inputmode="numeric" />
                 </div>
                 <div class="form-group">
                   <label for="haiz-purity" id="lbl-haiz-purity"></label>
-                  <input type="number" id="haiz-purity" min="0" max="365" />
+                  <input type="number" id="haiz-purity" min="0" max="365" step="1" inputmode="numeric" />
                 </div>
               </div>
 
@@ -111,10 +114,10 @@
 
               <div class="form-group">
                 <label for="haiz-notes" id="lbl-haiz-notes"></label>
-                <textarea id="haiz-notes" rows="2"></textarea>
+                <textarea id="haiz-notes" rows="2" maxlength="500"></textarea>
               </div>
 
-              <div id="haiz-error" class="alert-error hidden"></div>
+              <div id="haiz-error" class="alert-error hidden" role="alert"></div>
 
               <div class="form-actions">
                 <button type="submit" class="btn btn-primary" id="btn-haiz-calc"></button>
@@ -157,7 +160,7 @@
               <div class="form-row">
                 <div class="form-group">
                   <label for="nifas-habit" id="lbl-nifas-habit"></label>
-                  <input type="number" id="nifas-habit" min="1" max="40" />
+                  <input type="number" id="nifas-habit" min="1" max="40" step="1" inputmode="numeric" />
                 </div>
                 <div class="form-group checkbox-group align-end">
                   <input type="checkbox" id="nifas-first-time" />
@@ -165,7 +168,7 @@
                 </div>
               </div>
 
-              <div id="nifas-error" class="alert-error hidden"></div>
+              <div id="nifas-error" class="alert-error hidden" role="alert"></div>
 
               <div class="form-actions">
                 <button type="submit" class="btn btn-primary" id="btn-nifas-calc"></button>
@@ -194,10 +197,10 @@
             <form id="ask-ai-form" class="calc-form" novalidate>
               <div class="form-group">
                 <label for="ask-ai-input" id="lbl-ask-ai-input"></label>
-                <textarea id="ask-ai-input" rows="4"></textarea>
+                <textarea id="ask-ai-input" rows="4" maxlength="1500"></textarea>
               </div>
 
-              <div id="ask-ai-error" class="alert-error hidden"></div>
+              <div id="ask-ai-error" class="alert-error hidden" role="alert"></div>
 
               <div class="form-actions">
                 <button type="submit" class="btn btn-primary" id="btn-ask-ai-submit"></button>
@@ -280,10 +283,10 @@
                 </div>
                 <div class="form-group">
                   <label for="bm-note" id="lbl-bm-note"></label>
-                  <input type="text" id="bm-note" required />
+                  <input type="text" id="bm-note" maxlength="200" required />
                 </div>
               </div>
-              <div id="bm-error" class="alert-error hidden"></div>
+              <div id="bm-error" class="alert-error hidden" role="alert"></div>
               <div class="form-actions">
                 <button type="submit" class="btn btn-primary" id="btn-bm-add"></button>
               </div>
@@ -351,7 +354,16 @@
   <script src="app.js"></script>
   <script>
     if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register("./sw.js").catch(() => {});
+      const hadController = Boolean(navigator.serviceWorker.controller);
+      let refreshing = false;
+      navigator.serviceWorker.addEventListener("controllerchange", () => {
+        if (!hadController || refreshing) return;
+        refreshing = true;
+        window.location.reload();
+      });
+      navigator.serviceWorker.register("./sw.js").catch((err) => {
+        console.warn("Service Worker registration failed:", err);
+      });
     }
   </script>
 </body>
