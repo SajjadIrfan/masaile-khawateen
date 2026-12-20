@@ -1,14 +1,8 @@
 {
   "id": "./index.html",
-  "name": "Hanafi Haiz & Istihaza Calculator",
-  "short_name": "Haiz Calculator",
-  "description": "Authentic Hanafi Fiqh calculator for Haiz, Nifas, and Istihaza rulings in Roman Urdu and English.",
-  "lang": "en",
-  "dir": "ltr",
-  "categories": [
-    "utilities",
-    "lifestyle"
-  ],
+  "name": "Hanafi Taharah Guide",
+  "short_name": "Taharah",
+  "description": "Offline Hanafi Fiqh guide for Haiz, Nifas, Isqaat, and Istihaza calculations.",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
@@ -17,19 +11,19 @@
   "orientation": "portrait",
   "icons": [
     {
-      "src": "./App%20icon/icon-192.png",
+      "src": "./icons/icon-192.png",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "./App%20icon/icon-512.png",
+      "src": "./icons/icon-512.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "./App%20icon/icon-512.png",
+      "src": "./icons/icon-512-maskable.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"
