@@ -1,129 +1,131 @@
 (function () {
   const F = window.FiqhCalculator;
-  if (!F) {
-    console.error("FiqhCalculator failed to load.");
-    return;
-  }
 
   const STORAGE_HISTORY = "hanafi_calc_history_v1";
   const STORAGE_BOOKMARKS = "hanafi_calc_bookmarks_v1";
   const STORAGE_SETTINGS = "hanafi_calc_settings_v1";
-  const STORAGE_LAST_CAL = "hanafi_calc_last_result_v1";
+  const STORAGE_LAST_RESULT = "hanafi_calc_last_result_v1";
+  const STORAGE_PIN = "hanafi_calc_pin_v1";
+  const MAX_BACKUP_BYTES = 2 * 1024 * 1024;
+  const PIN_LOCKOUT_SECONDS = 30;
+
+  let pinWrongTries = 0;
+  let pinLockUntil = 0;
+  let pendingBackupData = null;
+
+  let settings = loadSettings();
+  let T = getActiveDict();
 
   let lastHaizResult = null;
   let lastHaizSaved = false;
   let lastNifasResult = null;
   let lastNifasSaved = false;
-  let lastCalendarResult = loadLastCalendarResult();
+  let lastIsqaatResult = null;
+  let lastIsqaatSaved = false;
+  let lastCalendarResult = loadLastResult();
   let toastTimer = null;
 
-  let settings = loadSettings();
-  let T = getLangPack();
+  const todayNow = new Date();
+  let calYear = todayNow.getFullYear();
+  let calMonth = todayNow.getMonth();
 
-  function getLangPack() {
-    return (settings.language === "en" && window.ENGLISH)
-      ? window.ENGLISH
-      : window.ROMAN_URDU;
+  function getActiveDict() {
+    if (settings.language === "en" && window.ENGLISH) return window.ENGLISH;
+    if (settings.language === "ur" && window.URDU) return window.URDU;
+    return window.ROMAN_URDU;
   }
 
   function escapeHtml(str) {
-    return String(str ?? "")
+    if (str === null || str === undefined) return "";
+    return String(str)
       .replace(/&/g, "&amp;")
       .replace(/</g, "&lt;")
       .replace(/>/g, "&gt;")
-      .replace(/\x22/g, "&quot;")
-      .replace(/\x27/g, "&#39;");
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
   }
 
-  function storageGet(key, fallback) {
+  function safeGetJSON(key, fallback) {
     try {
       const raw = localStorage.getItem(key);
-      return raw ? JSON.parse(raw) : fallback;
+      if (!raw) return fallback;
+      const parsed = JSON.parse(raw);
+      return parsed !== null && parsed !== undefined ? parsed : fallback;
     } catch (e) {
       return fallback;
     }
   }
 
-  function storageSet(key, value) {
+  function safeSetJSON(key, value) {
     try {
       localStorage.setItem(key, JSON.stringify(value));
       return true;
     } catch (e) {
-      showToast((T && T.messages && T.messages.storageError) || "Storage error.");
+      showToast(T.messages.storageError);
       return false;
     }
   }
 
+  function normalizeHijriOffset(val) {
+    const n = Number(val);
+    return n === -1 || n === 1 ? n : 0;
+  }
+
   function loadSettings() {
-    const saved = storageGet(STORAGE_SETTINGS, null);
-    if (saved && typeof saved === "object") {
-      return {
-        showHijri: saved.showHijri !== undefined ? Boolean(saved.showHijri) : true,
-        fontSize: saved.fontSize === "large" ? "large" : "normal",
-        language: saved.language === "en" ? "en" : "roman-urdu"
-      };
-    }
-    return { showHijri: true, fontSize: "normal", language: "roman-urdu" };
+    const loaded = safeGetJSON(STORAGE_SETTINGS, {});
+    return {
+      showHijri: loaded.showHijri !== undefined ? Boolean(loaded.showHijri) : true,
+      hijriOffset: normalizeHijriOffset(loaded.hijriOffset),
+      fontSize: loaded.fontSize === "large" ? "large" : "normal",
+      language: loaded.language === "en" || loaded.language === "ur" ? loaded.language : "roman-urdu"
+    };
   }
 
   function saveSettings() {
-    storageSet(STORAGE_SETTINGS, settings);
+    return safeSetJSON(STORAGE_SETTINGS, settings);
   }
 
   function loadHistory() {
-    const items = storageGet(STORAGE_HISTORY, []);
+    const items = safeGetJSON(STORAGE_HISTORY, []);
     return Array.isArray(items) ? items : [];
   }
 
   function saveHistory(items) {
-    return storageSet(STORAGE_HISTORY, items);
+    return safeSetJSON(STORAGE_HISTORY, items);
   }
 
   function loadBookmarks() {
-    const items = storageGet(STORAGE_BOOKMARKS, []);
+    const items = safeGetJSON(STORAGE_BOOKMARKS, []);
     return Array.isArray(items) ? items : [];
   }
 
   function saveBookmarks(items) {
-    return storageSet(STORAGE_BOOKMARKS, items);
+    return safeSetJSON(STORAGE_BOOKMARKS, items);
   }
 
-  function saveLastCalendarResult(res) {
-    lastCalendarResult = res;
-    if (!res || !res.startDate) {
-      try { localStorage.removeItem(STORAGE_LAST_CAL); } catch (e) {}
-      return;
-    }
-    const startISO = `${res.startDate.getFullYear()}-${String(res.startDate.getMonth() + 1).padStart(2, "0")}-${String(res.startDate.getDate()).padStart(2, "0")}`;
-    storageSet(STORAGE_LAST_CAL, {
-      type: res.type,
-      startISO,
-      totalDays: res.totalDays,
-      haizDays: res.haizDays || 0,
-      nifasDays: res.nifasDays || 0,
-      isComplexCase: Boolean(res.isComplexCase)
-    });
+  function parseDDMMYYYYFallback(str) {
+    if (typeof str !== "string") return null;
+    const m = str.trim().match(/^(\d{2})-(\d{2})-(\d{4})$/);
+    if (!m) return null;
+    return F.parseISODate(`${m[3]}-${m[2]}-${m[1]}`);
   }
 
-  function loadLastCalendarResult() {
-    const raw = storageGet(STORAGE_LAST_CAL, null);
-    if (!raw || !raw.startISO || !F) return null;
-    const startDate = F.parseISODate(raw.startISO);
-    if (!startDate) return null;
-    return {
-      type: raw.type,
-      startDate,
-      totalDays: Number(raw.totalDays) || 0,
-      haizDays: Number(raw.haizDays) || 0,
-      nifasDays: Number(raw.nifasDays) || 0,
-      isComplexCase: Boolean(raw.isComplexCase)
-    };
+  function loadLastResult() {
+    const saved = safeGetJSON(STORAGE_LAST_RESULT, null);
+    if (!saved || typeof saved !== "object") return null;
+    const start = saved.startISO ? F.parseISODate(saved.startISO) : parseDDMMYYYYFallback(saved.startFormatted);
+    const end = saved.endISO ? F.parseISODate(saved.endISO) : parseDDMMYYYYFallback(saved.endFormatted);
+    if (!start || !end) return null;
+    return Object.assign({}, saved, { startDate: start, endDate: end });
   }
 
   function showToast(msg) {
     const toast = document.getElementById("toast");
     if (!toast) return;
-    if (toastTimer) clearTimeout(toastTimer);
+    if (toastTimer) {
+      clearTimeout(toastTimer);
+      toastTimer = null;
+    }
     toast.textContent = msg;
     toast.classList.remove("hidden");
     toastTimer = setTimeout(() => {
@@ -132,22 +134,30 @@
     }, 3000);
   }
 
-  function setMenuOpen(open) {
-    const sidebar = document.getElementById("sidebar-nav");
-    const menuBtn = document.getElementById("mobile-menu-btn");
-    if (sidebar) sidebar.classList.toggle("open", open);
-    if (menuBtn) menuBtn.setAttribute("aria-expanded", String(Boolean(open)));
-  }
-
   function applySettings() {
-    T = getLangPack();
-    const isLarge = settings.fontSize === "large";
-    document.documentElement.lang = settings.language === "en" ? "en" : "ur-Latn";
-    document.documentElement.classList.toggle("font-large", isLarge);
-    document.body.classList.toggle("font-large", isLarge);
+    T = getActiveDict();
+    const isUrdu = settings.language === "ur";
+    document.documentElement.lang = isUrdu ? "ur" : "en";
+    document.documentElement.dir = isUrdu ? "rtl" : "ltr";
+
+    document.body.classList.toggle("font-large", settings.fontSize === "large");
     document.getElementById("setting-hijri").checked = Boolean(settings.showHijri);
+    document.getElementById("setting-hijri-offset").value = String(normalizeHijriOffset(settings.hijriOffset));
     document.getElementById("setting-font").value = settings.fontSize || "normal";
     document.getElementById("setting-lang").value = settings.language || "roman-urdu";
+  }
+
+  function getTypeLabel(type) {
+    if (type === "nifas") return T.history.typeNifas;
+    if (type === "isqaat") return T.history.typeIsqaat;
+    return T.history.typeHaiz;
+  }
+
+  function getLimbLabel(status) {
+    if (status === "formed") return T.isqaatForm.limbFormed;
+    if (status === "unformed") return T.isqaatForm.limbUnformed;
+    if (status === "unsure") return T.isqaatForm.limbUnsure;
+    return "";
   }
 
   function bindStaticText() {
@@ -158,6 +168,7 @@
     document.getElementById("nav-home").textContent = T.nav.home;
     document.getElementById("nav-haiz").textContent = T.nav.haiz;
     document.getElementById("nav-nifas").textContent = T.nav.nifas;
+    document.getElementById("nav-isqaat").textContent = T.nav.isqaat;
     document.getElementById("nav-ask-ai").textContent = T.nav.askAi;
     document.getElementById("nav-istihaza").textContent = T.nav.istihaza;
     document.getElementById("nav-masail").textContent = T.nav.masail;
@@ -184,33 +195,87 @@
     document.getElementById("haiz-title").textContent = T.nav.haiz;
     document.getElementById("haiz-date-hint").textContent = T.form.dateFormatHint;
     document.getElementById("lbl-haiz-start").textContent = T.form.startDate;
+    document.getElementById("lbl-haiz-start-time").textContent = T.form.startTime;
     document.getElementById("lbl-haiz-end").textContent = T.form.endDate;
+    document.getElementById("lbl-haiz-end-time").textContent = T.form.endTime;
     document.getElementById("lbl-haiz-habit").textContent = T.form.previousHabit;
     document.getElementById("haiz-habit").placeholder = T.form.previousHabitPlaceholder;
     document.getElementById("lbl-haiz-purity").textContent = T.form.purityDays;
     document.getElementById("haiz-purity").placeholder = T.form.purityDaysPlaceholder;
     document.getElementById("lbl-haiz-first-time").textContent = T.form.isFirstTime;
+    document.getElementById("haiz-advanced-summary").textContent = T.form.advancedSummary;
+    document.getElementById("lbl-haiz-prev-start").textContent = T.form.prevHaizStart;
+    document.getElementById("lbl-haiz-prev-end").textContent = T.form.prevHaizEnd;
+    document.getElementById("lbl-haiz-tuhr-habit").textContent = T.form.tuhrHabit;
+    document.getElementById("lbl-haiz-ramadan").textContent = T.form.ramadanToggle;
+    document.getElementById("lbl-haiz-qaza-override").textContent = T.form.ramadanOverrideLabel;
+    document.getElementById("haiz-qaza-override").placeholder = T.form.ramadanOverridePlaceholder;
     document.getElementById("lbl-haiz-notes").textContent = T.form.bleedingHistory;
     document.getElementById("haiz-notes").placeholder = T.form.bleedingHistoryPlaceholder;
     document.getElementById("btn-haiz-calc").textContent = T.form.calculate;
     document.getElementById("btn-haiz-reset").textContent = T.form.reset;
     document.getElementById("haiz-result-title").textContent = T.result.title;
     document.getElementById("haiz-explanation-title").textContent = T.result.explanation;
-    document.getElementById("btn-haiz-save").textContent = T.result.saveToHistory;
+    document.getElementById("btn-haiz-save").textContent = lastHaizSaved ? T.result.alreadySaved : T.result.saveToHistory;
+    document.getElementById("haiz-share-title").textContent = T.share.title;
+    document.getElementById("haiz-share-hint").textContent = T.share.complexHint;
+    document.getElementById("btn-haiz-copy").textContent = T.share.copyBtn;
+    document.getElementById("btn-haiz-whatsapp").textContent = T.share.whatsappBtn;
 
     // Nifas Form
     document.getElementById("nifas-title").textContent = T.nav.nifas;
     document.getElementById("nifas-date-hint").textContent = T.form.dateFormatHint;
     document.getElementById("lbl-nifas-start").textContent = T.nifasForm.deliveryDate;
+    document.getElementById("lbl-nifas-start-time").textContent = T.nifasForm.startTime;
     document.getElementById("lbl-nifas-end").textContent = T.nifasForm.endDate;
+    document.getElementById("lbl-nifas-end-time").textContent = T.nifasForm.endTime;
     document.getElementById("lbl-nifas-habit").textContent = T.nifasForm.previousHabit;
     document.getElementById("nifas-habit").placeholder = T.nifasForm.previousHabitPlaceholder;
     document.getElementById("lbl-nifas-first-time").textContent = T.form.isFirstTime;
+    document.getElementById("lbl-nifas-ramadan").textContent = T.form.ramadanToggle;
+    document.getElementById("lbl-nifas-qaza-override").textContent = T.form.ramadanOverrideLabel;
+    document.getElementById("nifas-qaza-override").placeholder = T.form.ramadanOverridePlaceholder;
+    document.getElementById("lbl-nifas-notes").textContent = T.form.bleedingHistory;
+    document.getElementById("nifas-notes").placeholder = T.form.bleedingHistoryPlaceholder;
     document.getElementById("btn-nifas-calc").textContent = T.nifasForm.calculate;
     document.getElementById("btn-nifas-reset").textContent = T.nifasForm.reset;
     document.getElementById("nifas-result-title").textContent = T.result.title;
     document.getElementById("nifas-explanation-title").textContent = T.result.explanation;
-    document.getElementById("btn-nifas-save").textContent = T.result.saveToHistory;
+    document.getElementById("btn-nifas-save").textContent = lastNifasSaved ? T.result.alreadySaved : T.result.saveToHistory;
+    document.getElementById("nifas-share-title").textContent = T.share.title;
+    document.getElementById("nifas-share-hint").textContent = T.share.complexHint;
+    document.getElementById("btn-nifas-copy").textContent = T.share.copyBtn;
+    document.getElementById("btn-nifas-whatsapp").textContent = T.share.whatsappBtn;
+
+    // Isqaat Form
+    document.getElementById("isqaat-title").textContent = T.isqaatForm.title;
+    document.getElementById("isqaat-desc").textContent = T.isqaatForm.desc;
+    document.getElementById("lbl-isqaat-limb").textContent = T.isqaatForm.limbLabel;
+    document.getElementById("opt-limb-prompt").textContent = T.isqaatForm.limbSelectPrompt;
+    document.getElementById("opt-limb-formed").textContent = T.isqaatForm.limbFormed;
+    document.getElementById("opt-limb-unformed").textContent = T.isqaatForm.limbUnformed;
+    document.getElementById("opt-limb-unsure").textContent = T.isqaatForm.limbUnsure;
+    document.getElementById("lbl-isqaat-start").textContent = T.form.startDate;
+    document.getElementById("lbl-isqaat-start-time").textContent = T.form.startTime;
+    document.getElementById("lbl-isqaat-end").textContent = T.form.endDate;
+    document.getElementById("lbl-isqaat-end-time").textContent = T.form.endTime;
+    document.getElementById("lbl-isqaat-habit").textContent = T.isqaatForm.habitLabel;
+    document.getElementById("lbl-isqaat-purity").textContent = T.isqaatForm.purityDaysLabel;
+    document.getElementById("lbl-isqaat-first-time").textContent = T.form.isFirstTime;
+    document.getElementById("lbl-isqaat-ramadan").textContent = T.form.ramadanToggle;
+    document.getElementById("lbl-isqaat-qaza-override").textContent = T.form.ramadanOverrideLabel;
+    document.getElementById("isqaat-qaza-override").placeholder = T.form.ramadanOverridePlaceholder;
+    document.getElementById("lbl-isqaat-notes").textContent = T.form.bleedingHistory;
+    document.getElementById("isqaat-notes").placeholder = T.form.bleedingHistoryPlaceholder;
+    document.getElementById("btn-isqaat-calc").textContent = T.form.calculate;
+    document.getElementById("btn-isqaat-reset").textContent = T.form.reset;
+    document.getElementById("isqaat-result-title").textContent = T.result.title;
+    document.getElementById("isqaat-explanation-title").textContent = T.result.explanation;
+    document.getElementById("btn-isqaat-save").textContent = lastIsqaatSaved ? T.result.alreadySaved : T.result.saveToHistory;
+    document.getElementById("isqaat-share-title").textContent = T.share.title;
+    document.getElementById("isqaat-share-hint").textContent = T.share.complexHint;
+    document.getElementById("btn-isqaat-copy").textContent = T.share.copyBtn;
+    document.getElementById("btn-isqaat-whatsapp").textContent = T.share.whatsappBtn;
 
     // Istihaza
     document.getElementById("istihaza-title").textContent = T.istihaza.title;
@@ -234,10 +299,17 @@
     // Calendar
     document.getElementById("calendar-title").textContent = T.calendar.title;
     document.getElementById("calendar-desc").textContent = T.calendar.desc;
+    document.getElementById("btn-cal-prev").textContent = T.calendar.prevMonth;
+    document.getElementById("btn-cal-today").textContent = T.calendar.todayLabel;
+    document.getElementById("btn-cal-next").textContent = T.calendar.nextMonth;
     document.getElementById("calendar-legend").innerHTML = `
       <span class="legend-badge badge-haiz">${escapeHtml(T.calendar.legendHaiz)}</span>
       <span class="legend-badge badge-nifas">${escapeHtml(T.calendar.legendNifas)}</span>
       <span class="legend-badge badge-istihaza">${escapeHtml(T.calendar.legendIstihaza)}</span>
+      <span class="legend-badge badge-purity">${escapeHtml(T.calendar.legendPurity)}</span>
+      <span class="legend-badge badge-short-purity">${escapeHtml(T.calendar.legendShortPurity)}</span>
+      <span class="legend-badge badge-complex">${escapeHtml(T.calendar.legendComplex)}</span>
+      <span class="legend-badge badge-bookmark">${escapeHtml(T.calendar.legendBookmark)}</span>
     `;
 
     // History
@@ -248,12 +320,15 @@
     document.getElementById("settings-title").textContent = T.settings.title;
     document.getElementById("lbl-setting-hijri").textContent = T.settings.showHijri;
     document.getElementById("setting-hijri-desc").textContent = T.settings.showHijriDesc;
+    document.getElementById("lbl-setting-hijri-offset").textContent = T.settings.hijriOffset;
+    document.getElementById("setting-hijri-offset-desc").textContent = T.settings.hijriOffsetDesc;
     document.getElementById("lbl-setting-font").textContent = T.settings.fontSize;
     document.getElementById("opt-font-normal").textContent = T.settings.fontNormal;
     document.getElementById("opt-font-large").textContent = T.settings.fontLarge;
     document.getElementById("lbl-setting-lang").textContent = T.settings.language;
     document.getElementById("opt-lang-ur").textContent = T.settings.langRomanUrdu;
     document.getElementById("opt-lang-en").textContent = T.settings.langEnglish;
+    document.getElementById("opt-lang-urdu").textContent = T.settings.langUrdu;
     document.getElementById("btn-save-settings").textContent = T.settings.save;
 
     // Bookmarks
@@ -275,7 +350,7 @@
     helpLink.textContent = T.app.referenceTitle;
     helpLink.href = T.app.referenceUrl;
 
-    // Ask AI
+    // Masla Checker (Date Case Analyzer)
     document.getElementById("ask-ai-title").textContent = T.askAi.title;
     document.getElementById("ask-ai-desc").textContent = T.askAi.desc;
     document.getElementById("lbl-ask-ai-input").textContent = T.askAi.inputLabel;
@@ -287,10 +362,35 @@
     document.getElementById("ask-ai-summary-title").textContent = T.askAi.summaryTitle;
     document.getElementById("ask-ai-episodes-title").textContent = T.askAi.episodesTitle;
     document.getElementById("ask-ai-namaz-title").textContent = T.askAi.namazTitle;
-  }
 
-  function refreshAllDatePreviews() {
-    ["haiz-start", "haiz-end", "nifas-start", "nifas-end", "bm-date"].forEach((id) => {
+    // PIN Lock
+    document.getElementById("pin-lock-title").textContent = T.pin.lockTitle;
+    document.getElementById("pin-lock-subtitle").textContent = T.pin.lockSubtitle;
+    document.getElementById("pin-unlock-input").setAttribute("aria-label", T.pin.unlockAria);
+    document.getElementById("btn-pin-unlock").textContent = T.pin.unlockBtn;
+    document.getElementById("btn-pin-forgot").textContent = T.pin.forgotBtn;
+    document.getElementById("pin-settings-title").textContent = T.pin.title;
+    document.getElementById("pin-settings-desc").textContent = T.pin.desc;
+    document.getElementById("pin-unsupported").textContent = T.pin.unsupported;
+    document.getElementById("lbl-pin-current").textContent = T.pin.currentPin;
+    document.getElementById("lbl-pin-new").textContent = T.pin.newPin;
+    document.getElementById("lbl-pin-confirm").textContent = T.pin.confirmPin;
+    document.getElementById("btn-pin-set").textContent = T.pin.setBtn;
+    document.getElementById("btn-pin-change").textContent = T.pin.changeBtn;
+    document.getElementById("btn-pin-disable").textContent = T.pin.disableBtn;
+    syncPinSettingsUI();
+
+    // Backup
+    document.getElementById("backup-title").textContent = T.backup.title;
+    document.getElementById("backup-desc").textContent = T.backup.desc;
+    document.getElementById("btn-backup-export").textContent = T.backup.exportBtn;
+    document.getElementById("lbl-backup-import").textContent = T.backup.importLabel;
+    document.getElementById("btn-backup-merge").textContent = T.backup.mergeBtn;
+    document.getElementById("btn-backup-replace").textContent = T.backup.replaceBtn;
+    document.getElementById("btn-backup-cancel").textContent = T.backup.cancelBtn;
+
+    // Refresh live previews
+    ["haiz-start", "haiz-end", "haiz-prev-start", "haiz-prev-end", "nifas-start", "nifas-end", "isqaat-start", "isqaat-end", "bm-date"].forEach((id) => {
       updateDatePreview(id, `${id}-preview`);
     });
   }
@@ -304,7 +404,8 @@
     if (target) target.classList.add("active");
     if (navBtn) navBtn.classList.add("active");
 
-    setMenuOpen(false);
+    document.getElementById("sidebar-nav").classList.remove("open");
+    document.getElementById("mobile-menu-btn").setAttribute("aria-expanded", "false");
 
     if (viewName === "calendar") renderCalendar();
     if (viewName === "history") renderHistory();
@@ -312,96 +413,419 @@
   }
 
   function updateDatePreview(inputId, previewId) {
-    const el = document.getElementById(inputId);
+    const input = document.getElementById(inputId);
     const preview = document.getElementById(previewId);
-    if (!el || !preview) return;
-    const d = F.parseISODate(el.value);
+    if (!input || !preview) return;
+    const d = F.parseISODate(input.value);
     if (!d) {
       preview.textContent = "";
       return;
     }
-    let text = F.formatDDMMYYYY(d);
+    let html = `<span class="ltr-num">${escapeHtml(F.formatDDMMYYYY(d))}</span>`;
     if (settings.showHijri) {
-      const hijri = F.formatHijri(d, settings.language);
-      if (hijri) text += ` (${T.form.hijriPreview} ${hijri})`;
+      const hijri = F.formatHijri(d, settings.language, settings.hijriOffset);
+      if (hijri) {
+        html += ` (${escapeHtml(T.form.hijriPreview)} ${escapeHtml(hijri)})`;
+      }
     }
-    preview.textContent = text;
+    preview.innerHTML = html;
   }
 
-  function renderResult(prefix, res) {
+  function buildShareSummary(res) {
+    const typeLabel = getTypeLabel(res.type);
+    const startPart = res.startTime ? `${res.startFormatted} ${res.startTime}` : res.startFormatted;
+    const endPart = res.endTime ? `${res.endFormatted} ${res.endTime}` : res.endFormatted;
+    const startHijri = F.formatHijri(res.startDate, settings.language, settings.hijriOffset);
+    const endHijri = F.formatHijri(res.endDate, settings.language, settings.hijriOffset);
+
+    const lines = [
+      T.share.header,
+      "------------------------",
+      `${T.share.typeLabel}: ${typeLabel}`,
+      `${T.share.startLabel}: ${startPart}` + (startHijri ? ` (${T.share.hijriApprox}: ${startHijri})` : ""),
+      `${T.share.endLabel}: ${endPart}` + (endHijri ? ` (${T.share.hijriApprox}: ${endHijri})` : ""),
+      `${T.share.totalLabel}: ${res.totalDays}` + (res.elapsedHours !== null && res.elapsedHours !== undefined ? ` / ${res.elapsedHours}h` : "")
+    ];
+
+    if (res.isqaatLimbStatus) {
+      lines.push(`${T.share.isqaatLimbLabel}: ${getLimbLabel(res.isqaatLimbStatus)}`);
+    }
+    if (res.habitDays !== null && res.habitDays !== undefined) {
+      lines.push(`${T.share.habitLabel}: ${res.habitDays}`);
+    }
+    if (res.purityVal !== null && res.purityVal !== undefined) {
+      lines.push(`${T.share.purityLabel}: ${res.purityVal}`);
+    }
+    if (res.prevHaizStart || res.prevHaizEnd) {
+      lines.push(`${T.share.prevCycleLabel}: ${res.prevHaizStart || "?"} - ${res.prevHaizEnd || "?"}`);
+    }
+    if (res.tuhrHabit !== null && res.tuhrHabit !== undefined) {
+      lines.push(`${T.share.tuhrHabitLabel}: ${res.tuhrHabit}`);
+    }
+    if (res.isRamadan) {
+      const qazaTxt = res.isComplexCase || res.qazaRoza === null ? T.result.qazaRozaComplex : String(res.qazaRoza);
+      lines.push(`${T.share.qazaRozaLabel}: ${qazaTxt}`);
+    }
+    if (res.notes) {
+      lines.push(`${T.share.notesLabel}: ${res.notes}`);
+    }
+    lines.push(`${T.share.statusLabel}: ${res.statusText}`);
+    if (res.isComplexCase) {
+      lines.push(`* ${T.result.complexBadge}`);
+    }
+    lines.push("", T.share.footer);
+    return lines.join("\n");
+  }
+
+  function copyTextToClipboard(text) {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(
+        () => showToast(T.share.copiedToast),
+        () => fallbackCopy(text)
+      );
+    } else {
+      fallbackCopy(text);
+    }
+  }
+
+  function fallbackCopy(text) {
+    try {
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      ta.setAttribute("readonly", "");
+      ta.style.position = "fixed";
+      ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.select();
+      const ok = document.execCommand("copy");
+      document.body.removeChild(ta);
+      showToast(ok ? T.share.copiedToast : T.share.copyFailedToast);
+    } catch (e) {
+      showToast(T.share.copyFailedToast);
+    }
+  }
+
+  function renderResult(prefix, res, isSaved) {
     const card = document.getElementById(`${prefix}-result-card`);
     const stats = document.getElementById(`${prefix}-result-stats`);
     const list = document.getElementById(`${prefix}-explanation-list`);
+    const saveBtn = document.getElementById(`btn-${prefix}-save`);
+    const shareBox = document.getElementById(`${prefix}-share-box`);
+    const shareHint = document.getElementById(`${prefix}-share-hint`);
+    const waBtn = document.getElementById(`btn-${prefix}-whatsapp`);
 
-    const primaryLabel = res.type === "haiz" ? T.result.haizDays : T.result.nifasDays;
-    const primaryVal = res.type === "haiz" ? res.haizDays : res.nifasDays;
+    const isNifasLike = res.type === "nifas" || (res.type === "isqaat" && res.isqaatLimbStatus === "formed");
+    const primaryLabel = isNifasLike ? T.result.nifasDays : T.result.haizDays;
+    const primaryRaw = isNifasLike ? res.nifasDays : res.haizDays;
+    const primaryVal = res.isComplexCase || primaryRaw === null || primaryRaw === undefined ? T.result.notCalculated : primaryRaw;
+    const istihazaVal = res.isComplexCase || res.istihazaDays === null || res.istihazaDays === undefined ? T.result.notCalculated : res.istihazaDays;
 
-    if (res.isComplexCase) {
-      stats.innerHTML = `
+    let hoursBox = "";
+    if (res.elapsedHours !== null && res.elapsedHours !== undefined) {
+      hoursBox = `
         <div class="stat-box">
-          <div class="stat-label">${escapeHtml(T.result.totalDays)}</div>
-          <div class="stat-value">${escapeHtml(res.totalDays)}</div>
-        </div>
-        <div class="stat-box stat-box-warning">
-          <div class="stat-label">${escapeHtml(T.result.status)}</div>
-          <div class="stat-value" style="font-size:1rem">${escapeHtml(res.statusText)}</div>
-        </div>
-      `;
-    } else {
-      stats.innerHTML = `
-        <div class="stat-box">
-          <div class="stat-label">${escapeHtml(T.result.totalDays)}</div>
-          <div class="stat-value">${escapeHtml(res.totalDays)}</div>
-        </div>
-        <div class="stat-box">
-          <div class="stat-label">${escapeHtml(primaryLabel)}</div>
-          <div class="stat-value">${escapeHtml(primaryVal)}</div>
-        </div>
-        <div class="stat-box">
-          <div class="stat-label">${escapeHtml(T.result.istihazaDays)}</div>
-          <div class="stat-value">${escapeHtml(res.istihazaDays)}</div>
-        </div>
-        <div class="stat-box">
-          <div class="stat-label">${escapeHtml(T.result.status)}</div>
-          <div class="stat-value" style="font-size:1rem">${escapeHtml(res.statusText)}</div>
+          <div class="stat-label">${escapeHtml(T.result.exactHours)}</div>
+          <div class="stat-value ltr-num">${escapeHtml(res.elapsedHours)}</div>
         </div>
       `;
     }
 
+    let qazaBox = "";
+    if (res.isRamadan) {
+      const qazaVal = res.isComplexCase || res.qazaRoza === null ? T.result.qazaRozaComplex : res.qazaRoza;
+      qazaBox = `
+        <div class="stat-box">
+          <div class="stat-label">${escapeHtml(T.result.qazaRozaLabel)}</div>
+          <div class="stat-value ${res.isComplexCase ? "complex-text" : "ltr-num"}">${escapeHtml(qazaVal)}</div>
+        </div>
+      `;
+    }
+
+    stats.innerHTML = `
+      <div class="stat-box">
+        <div class="stat-label">${escapeHtml(T.result.totalDays)}</div>
+        <div class="stat-value ltr-num">${escapeHtml(res.totalDays)}</div>
+      </div>
+      ${hoursBox}
+      <div class="stat-box">
+        <div class="stat-label">${escapeHtml(primaryLabel)}</div>
+        <div class="stat-value ${res.isComplexCase ? "complex-text" : "ltr-num"}">${escapeHtml(primaryVal)}</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-label">${escapeHtml(T.result.istihazaDays)}</div>
+        <div class="stat-value ${res.isComplexCase ? "complex-text" : "ltr-num"}">${escapeHtml(istihazaVal)}</div>
+      </div>
+      ${qazaBox}
+      <div class="stat-box">
+        <div class="stat-label">${escapeHtml(T.result.status)}</div>
+        <div class="stat-value ${res.isComplexCase ? "complex-text" : ""}" style="font-size:0.98rem">${escapeHtml(res.statusText)}</div>
+      </div>
+    `;
+
+    const qazaCallout = res.isRamadan
+      ? `<div class="qaza-callout"><strong>${escapeHtml(T.result.qazaRozaLabel)}:</strong> ${escapeHtml(
+          res.isComplexCase || res.qazaRoza === null ? T.result.qazaRozaComplex : String(res.qazaRoza)
+        )} — ${escapeHtml(T.result.qazaRozaNote)}</div>`
+      : "";
+
     list.innerHTML = res.explanations.map((e) => `<li>${escapeHtml(e)}</li>`).join("");
+    const existingCallout = card.querySelector(".qaza-callout");
+    if (existingCallout) existingCallout.remove();
+    if (qazaCallout) {
+      card.querySelector(".explanation-box").insertAdjacentHTML("afterend", qazaCallout);
+    }
+
+    saveBtn.textContent = isSaved ? T.result.alreadySaved : T.result.saveToHistory;
+    saveBtn.disabled = Boolean(isSaved);
+
+    const summary = buildShareSummary(res);
+    waBtn.href = `https://wa.me/?text=${encodeURIComponent(summary)}`;
+    waBtn.classList.remove("disabled-link");
+    waBtn.removeAttribute("aria-disabled");
+    shareBox.classList.toggle("complex-highlight", Boolean(res.isComplexCase));
+    shareHint.classList.toggle("hidden", !res.isComplexCase);
+
     card.classList.remove("hidden");
   }
 
+  function persistLastCalendarResult(res) {
+    lastCalendarResult = res;
+    safeSetJSON(STORAGE_LAST_RESULT, {
+      type: res.type,
+      isqaatLimbStatus: res.isqaatLimbStatus || "",
+      startISO: res.startISO,
+      endISO: res.endISO,
+      startFormatted: res.startFormatted,
+      endFormatted: res.endFormatted,
+      totalDays: res.totalDays,
+      haizDays: res.haizDays !== undefined ? res.haizDays : null,
+      nifasDays: res.nifasDays !== undefined ? res.nifasDays : null,
+      istihazaDays: res.istihazaDays !== undefined ? res.istihazaDays : null,
+      isComplexCase: Boolean(res.isComplexCase),
+      isRamadan: Boolean(res.isRamadan),
+      qazaRoza: res.qazaRoza !== undefined ? res.qazaRoza : null,
+      statusText: res.statusText
+    });
+  }
+
+  function saveResultToHistory(res, options) {
+    const silent = options && options.silent;
+    if (!res) return false;
+    const items = loadHistory();
+    items.unshift({
+      id: Date.now(),
+      type: res.type,
+      isqaatLimbStatus: res.isqaatLimbStatus || "",
+      startISO: res.startISO,
+      endISO: res.endISO,
+      startTime: res.startTime || "",
+      endTime: res.endTime || "",
+      elapsedHours: res.elapsedHours !== undefined ? res.elapsedHours : null,
+      startFormatted: res.startFormatted,
+      endFormatted: res.endFormatted,
+      totalDays: res.totalDays,
+      haizDays: res.haizDays !== undefined ? res.haizDays : null,
+      nifasDays: res.nifasDays !== undefined ? res.nifasDays : null,
+      istihazaDays: res.istihazaDays !== undefined ? res.istihazaDays : null,
+      isComplexCase: Boolean(res.isComplexCase),
+      isRamadan: Boolean(res.isRamadan),
+      qazaRoza: res.qazaRoza !== undefined ? res.qazaRoza : null,
+      statusText: res.statusText,
+      notes: res.notes || ""
+    });
+    const ok = saveHistory(items);
+    if (ok && !silent) {
+      showToast(T.result.savedToast);
+    }
+    return ok;
+  }
+
+  function buildCalendarDayMap() {
+    const dayMap = new Map();
+    function ensureDay(iso) {
+      if (!dayMap.has(iso)) {
+        dayMap.set(iso, { status: null, entries: [], bookmarks: [] });
+      }
+      return dayMap.get(iso);
+    }
+
+    // Collect saved history entries (backward-compatible with DD-MM-YYYY old records)
+    const rawCycles = loadHistory()
+      .map((item) => {
+        const start = item.startISO ? F.parseISODate(item.startISO) : parseDDMMYYYYFallback(item.startFormatted);
+        const end = item.endISO ? F.parseISODate(item.endISO) : parseDDMMYYYYFallback(item.endFormatted);
+        if (!start || !end) return null;
+        return Object.assign({}, item, { startDate: start, endDate: end });
+      })
+      .filter(Boolean);
+
+    // If no history entries exist yet, show lastCalendarResult so calendar still feels alive
+    if (!rawCycles.length && lastCalendarResult && lastCalendarResult.startDate && lastCalendarResult.endDate) {
+      rawCycles.push(lastCalendarResult);
+    }
+
+    // Sort chronologically ascending for purity gap calculation
+    rawCycles.sort((a, b) => a.startDate - b.startDate);
+
+    // Mark Purity (Tuhr) intervals between consecutive non-complex cycles
+    for (let i = 0; i < rawCycles.length - 1; i++) {
+      const prev = rawCycles[i];
+      const next = rawCycles[i + 1];
+      if (prev.isComplexCase || next.isComplexCase) continue;
+      const gap = F.diffDaysInclusive(prev.endDate, next.startDate) - 2;
+      if (gap > 0) {
+        const statusKey = gap < 15 ? "short-purity" : "purity";
+        for (let g = 1; g <= gap; g++) {
+          const d = F.addDays(prev.endDate, g);
+          const cell = ensureDay(F.formatISO(d));
+          if (!cell.status) cell.status = statusKey;
+        }
+      }
+    }
+
+    // Mark cycle days
+    rawCycles.forEach((cyc) => {
+      const isComplex = Boolean(cyc.isComplexCase);
+      const isNifasLike = cyc.type === "nifas" || (cyc.type === "isqaat" && cyc.isqaatLimbStatus === "formed");
+      const primaryDays = isNifasLike ? (cyc.nifasDays || 0) : (cyc.haizDays || 0);
+      const total = cyc.totalDays || F.diffDaysInclusive(cyc.startDate, cyc.endDate);
+
+      for (let i = 0; i < total; i++) {
+        const d = F.addDays(cyc.startDate, i);
+        const cell = ensureDay(F.formatISO(d));
+        if (isComplex) {
+          cell.status = "complex";
+        } else if (i < primaryDays) {
+          cell.status = isNifasLike ? "nifas" : "haiz";
+        } else {
+          cell.status = "istihaza";
+        }
+        cell.entries.push(cyc);
+      }
+    });
+
+    // Attach bookmarks
+    loadBookmarks().forEach((bm) => {
+      const d = bm.dateISO ? F.parseISODate(bm.dateISO) : parseDDMMYYYYFallback(bm.dateFormatted);
+      if (!d) return;
+      const cell = ensureDay(F.formatISO(d));
+      cell.bookmarks.push(bm);
+    });
+
+    return dayMap;
+  }
+
+  function getHijriShortDay(date) {
+    const str = F.formatHijri(date, settings.language, settings.hijriOffset);
+    const m = str.match(/\d+/);
+    return m ? m[0] : "";
+  }
+
   function renderCalendar() {
+    const monthTitle = document.getElementById("cal-month-title");
+    const weekdaysEl = document.getElementById("cal-weekdays");
     const container = document.getElementById("calendar-container");
-    if (!lastCalendarResult) {
-      container.innerHTML = `<p class="hint-text">${escapeHtml(T.calendar.noData)}</p>`;
-      return;
+    const detailEl = document.getElementById("cal-day-detail");
+    detailEl.classList.add("hidden");
+
+    const locale = settings.language === "ur" ? "ur-PK" : "en-GB";
+    const headerDate = new Date(calYear, calMonth, 1);
+    try {
+      monthTitle.textContent = new Intl.DateTimeFormat(locale, { month: "long", year: "numeric" }).format(headerDate);
+    } catch (e) {
+      monthTitle.textContent = `${calMonth + 1}-${calYear}`;
     }
 
-    if (lastCalendarResult.isComplexCase) {
-      container.innerHTML = `<div class="alert-error" style="grid-column:1 / -1;">${escapeHtml(T.calendar.complexNote)}</div>`;
-      return;
-    }
+    const weekdayNames = settings.language === "ur"
+      ? ["اتوار", "پیر", "منگل", "بدھ", "جمعرات", "جمعہ", "ہفتہ"]
+      : ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+    weekdaysEl.innerHTML = weekdayNames.map((w) => `<div class="cal-weekday">${escapeHtml(w)}</div>`).join("");
 
-    const primaryDays = lastCalendarResult.type === "haiz" ? lastCalendarResult.haizDays : lastCalendarResult.nifasDays;
-    const primaryClass = lastCalendarResult.type === "haiz" ? "badge-haiz" : "badge-nifas";
-    const primaryLabel = lastCalendarResult.type === "haiz" ? T.calendar.legendHaiz : T.calendar.legendNifas;
+    const dayMap = buildCalendarDayMap();
+    const firstWeekday = new Date(calYear, calMonth, 1).getDay();
+    const daysInMonth = new Date(calYear, calMonth + 1, 0).getDate();
+    const todayISO = F.formatISO(new Date());
 
     let html = "";
-    for (let i = 0; i < lastCalendarResult.totalDays; i++) {
-      const d = F.addDays(lastCalendarResult.startDate, i);
-      const isPrimary = i < primaryDays;
-      const cls = isPrimary ? primaryClass : "badge-istihaza";
-      const lbl = isPrimary ? primaryLabel : T.calendar.legendIstihaza;
+    for (let b = 0; b < firstWeekday; b++) {
+      html += `<div class="cal-cell empty"></div>`;
+    }
+
+    for (let day = 1; day <= daysInMonth; day++) {
+      const d = new Date(calYear, calMonth, day);
+      const iso = F.formatISO(d);
+      const info = dayMap.get(iso);
+      const classes = ["cal-cell"];
+      if (iso === todayISO) classes.push("today");
+      if (info && info.status) classes.push(info.status);
+
+      const hijriBadge = settings.showHijri
+        ? `<span class="cal-hijri-num ltr-num">${escapeHtml(getHijriShortDay(d))}</span>`
+        : "";
+      const bmDot = info && info.bookmarks.length ? `<span class="cal-bm-dot"></span>` : "";
+
       html += `
-        <div class="cal-day ${cls}">
-          <strong>${escapeHtml(F.formatDDMMYYYY(d))}</strong>
-          <span>${escapeHtml(lbl)}</span>
-        </div>
+        <button type="button" class="${classes.join(" ")}" data-cal-iso="${iso}">
+          <span class="cal-day-num ltr-num">${day}</span>
+          ${hijriBadge}
+          ${bmDot}
+        </button>
       `;
     }
+
     container.innerHTML = html;
+    container.querySelectorAll("[data-cal-iso]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const iso = btn.getAttribute("data-cal-iso");
+        const d = F.parseISODate(iso);
+        const info = dayMap.get(iso);
+        renderDayDetail(d, info);
+      });
+    });
+  }
+
+  function renderDayDetail(date, info) {
+    const detailEl = document.getElementById("cal-day-detail");
+    if (!date) return;
+    const hijriStr = settings.showHijri ? F.formatHijri(date, settings.language, settings.hijriOffset) : "";
+    let bodyHtml = "";
+
+    if (info && info.status) {
+      const statusMap = {
+        haiz: T.calendar.legendHaiz,
+        nifas: T.calendar.legendNifas,
+        istihaza: T.calendar.legendIstihaza,
+        purity: T.calendar.legendPurity,
+        "short-purity": T.calendar.legendShortPurity,
+        complex: T.calendar.legendComplex
+      };
+      bodyHtml += `<p><span class="legend-badge badge-${escapeHtml(info.status)}">${escapeHtml(statusMap[info.status] || info.status)}</span></p>`;
+    }
+
+    if (info && info.entries.length) {
+      bodyHtml += info.entries
+        .map((e) => {
+          const notePart = e.notes ? `<div>${escapeHtml(T.history.notesPrefix)} ${escapeHtml(e.notes)}</div>` : "";
+          return `<div class="history-item" style="margin-top:0.5rem;"><strong>${escapeHtml(getTypeLabel(e.type))}</strong>: ${escapeHtml(e.statusText)}${notePart}</div>`;
+        })
+        .join("");
+    }
+
+    if (info && info.bookmarks.length) {
+      bodyHtml += info.bookmarks
+        .map((bm) => `<div class="history-item" style="margin-top:0.5rem;"><strong>${escapeHtml(T.calendar.legendBookmark)}:</strong> ${escapeHtml(bm.note)}</div>`)
+        .join("");
+    }
+
+    if (!bodyHtml) {
+      bodyHtml = `<p class="hint-text" style="margin:0;">${escapeHtml(T.calendar.detailEmpty)}</p>`;
+    }
+
+    detailEl.innerHTML = `
+      <h4>${escapeHtml(T.calendar.detailTitle)}: <span class="ltr-num">${escapeHtml(F.formatDDMMYYYY(date))}</span>${hijriStr ? ` (${escapeHtml(hijriStr)})` : ""}</h4>
+      ${bodyHtml}
+    `;
+    detailEl.classList.remove("hidden");
   }
 
   function renderHistory() {
@@ -412,30 +836,26 @@
       return;
     }
     list.innerHTML = items
-      .map(
-        (item, idx) => `
-      <div class="history-item history-item-row">
-        <div>
-          <strong>${escapeHtml(item.type === "haiz" ? T.history.typeHaiz : T.history.typeNifas)}</strong>
-          <div>${escapeHtml(T.history.dateRange)}: ${escapeHtml(item.startFormatted)} — ${escapeHtml(item.endFormatted)}</div>
-          <div>${escapeHtml(T.history.daysSummary)}: ${escapeHtml(item.statusText)} (${escapeHtml(T.result.totalDays)}: ${escapeHtml(item.totalDays)})</div>
-          ${item.notes ? `<div class="history-note">${escapeHtml(item.notes)}</div>` : ""}
-        </div>
-        <button type="button" class="btn btn-secondary btn-sm" data-hist-del="${idx}">${escapeHtml(T.bookmarks.deleteBtn)}</button>
+      .map((item) => {
+        const typeLabel = getTypeLabel(item.type);
+        const startTimePart = item.startTime ? ` ${item.startTime}` : "";
+        const endTimePart = item.endTime ? ` ${item.endTime}` : "";
+        const hoursPart = item.elapsedHours !== null && item.elapsedHours !== undefined ? ` / ${item.elapsedHours}h` : "";
+        const qazaPart = item.isRamadan
+          ? `<div>${escapeHtml(T.result.qazaRozaLabel)}: <span class="ltr-num">${escapeHtml(item.isComplexCase || item.qazaRoza === null ? T.result.qazaRozaComplex : item.qazaRoza)}</span></div>`
+          : "";
+        const notesPart = item.notes ? `<div>${escapeHtml(T.history.notesPrefix)} ${escapeHtml(item.notes)}</div>` : "";
+        return `
+      <div class="history-item">
+        <strong>${escapeHtml(typeLabel)}</strong>
+        <div>${escapeHtml(T.history.dateRange)}: <span class="ltr-num">${escapeHtml(item.startFormatted + startTimePart)} — ${escapeHtml(item.endFormatted + endTimePart)}</span></div>
+        <div>${escapeHtml(T.history.daysSummary)}: ${escapeHtml(item.statusText)} (${escapeHtml(T.result.totalDays)}: <span class="ltr-num">${escapeHtml(item.totalDays + hoursPart)}</span>)</div>
+        ${qazaPart}
+        ${notesPart}
       </div>
-    `
-      )
+    `;
+      })
       .join("");
-
-    list.querySelectorAll("[data-hist-del]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        const idx = Number(btn.getAttribute("data-hist-del"));
-        const current = loadHistory();
-        current.splice(idx, 1);
-        saveHistory(current);
-        renderHistory();
-      });
-    });
   }
 
   function renderBookmarks() {
@@ -447,14 +867,14 @@
     }
     list.innerHTML = items
       .map((bm) => {
-        const bmDate = bm.dateISO ? F.parseISODate(bm.dateISO) : null;
-        const hijriText = settings.showHijri
-          ? (bmDate ? F.formatHijri(bmDate, settings.language) : (bm.hijri || ""))
-          : "";
+        const d = bm.dateISO ? F.parseISODate(bm.dateISO) : parseDDMMYYYYFallback(bm.dateFormatted);
+        const hijriStr = d
+          ? F.formatHijri(d, settings.language, settings.hijriOffset)
+          : bm.hijri || "";
         return `
-      <div class="history-item history-item-row">
+      <div class="history-item" style="display:flex;justify-content:space-between;align-items:center;gap:0.75rem;flex-wrap:wrap;">
         <div>
-          <strong>${escapeHtml(bm.dateFormatted)}${hijriText ? ` (${escapeHtml(hijriText)})` : ""}</strong>
+          <strong class="ltr-num">${escapeHtml(bm.dateFormatted)}</strong>${settings.showHijri && hijriStr ? ` (${escapeHtml(hijriStr)})` : ""}
           <div>${escapeHtml(bm.note)}</div>
         </div>
         <button type="button" class="btn btn-secondary btn-sm" data-bm-del="${escapeHtml(bm.id)}">${escapeHtml(T.bookmarks.deleteBtn)}</button>
@@ -462,11 +882,10 @@
     `;
       })
       .join("");
-
     list.querySelectorAll("[data-bm-del]").forEach((btn) => {
       btn.addEventListener("click", () => {
         const id = Number(btn.getAttribute("data-bm-del"));
-        const next = loadBookmarks().filter((x) => x.id !== id);
+        const next = items.filter((x) => x.id !== id);
         saveBookmarks(next);
         renderBookmarks();
       });
@@ -481,109 +900,42 @@
     if (cb.checked) input.value = "";
   }
 
-  function runHaizCalculation(silent) {
-    const errBox = document.getElementById("haiz-error");
-    errBox.classList.add("hidden");
-
-    const res = F.calculateHaiz({
-      startStr: document.getElementById("haiz-start").value,
-      endStr: document.getElementById("haiz-end").value,
-      previousHabit: document.getElementById("haiz-habit").value,
-      purityDays: document.getElementById("haiz-purity").value,
-      isFirstTime: document.getElementById("haiz-first-time").checked,
-      notes: document.getElementById("haiz-notes").value,
-      lang: settings.language
-    });
-
-    if (res.error) {
-      errBox.textContent = res.error;
-      errBox.classList.remove("hidden");
-      document.getElementById("haiz-result-card").classList.add("hidden");
-      return;
-    }
-
-    lastHaizResult = res;
-    if (!silent) lastHaizSaved = false;
-    saveLastCalendarResult(res);
-    renderResult("haiz", res);
-    if (!silent) showToast(T.messages.haizReady);
+  function syncRamadanToggle(checkboxId, wrapId, overrideId) {
+    const cb = document.getElementById(checkboxId);
+    const wrap = document.getElementById(wrapId);
+    const ov = document.getElementById(overrideId);
+    if (!cb || !wrap) return;
+    wrap.classList.toggle("hidden", !cb.checked);
+    if (!cb.checked && ov) ov.value = "";
   }
 
-  function runNifasCalculation(silent) {
-    const errBox = document.getElementById("nifas-error");
-    errBox.classList.add("hidden");
-
-    const res = F.calculateNifas({
-      startStr: document.getElementById("nifas-start").value,
-      endStr: document.getElementById("nifas-end").value,
-      previousHabit: document.getElementById("nifas-habit").value,
-      isFirstTime: document.getElementById("nifas-first-time").checked,
-      lang: settings.language
-    });
-
-    if (res.error) {
-      errBox.textContent = res.error;
-      errBox.classList.remove("hidden");
-      document.getElementById("nifas-result-card").classList.add("hidden");
-      return;
-    }
-
-    lastNifasResult = res;
-    if (!silent) lastNifasSaved = false;
-    saveLastCalendarResult(res);
-    renderResult("nifas", res);
-    if (!silent) showToast(T.messages.nifasReady);
+  function clearWhatsappLink(prefix) {
+    const waBtn = document.getElementById(`btn-${prefix}-whatsapp`);
+    if (!waBtn) return;
+    waBtn.removeAttribute("href");
+    waBtn.classList.add("disabled-link");
+    waBtn.setAttribute("aria-disabled", "true");
   }
 
-  function runAskAI() {
-    const errBox = document.getElementById("ask-ai-error");
-    const resCard = document.getElementById("ask-ai-result-card");
-    errBox.classList.add("hidden");
-
-    if (!window.AskAIAnalyzer || typeof window.AskAIAnalyzer.analyze !== "function") {
-      errBox.textContent = T.askAi.errModuleMissing;
-      errBox.classList.remove("hidden");
-      resCard.classList.add("hidden");
-      return;
+  function syncIsqaatBounds() {
+    const limb = document.getElementById("isqaat-limb").value;
+    const habitInput = document.getElementById("isqaat-habit");
+    const qazaInput = document.getElementById("isqaat-qaza-override");
+    if (limb === "unformed") {
+      habitInput.min = "3";
+      habitInput.max = "10";
+      qazaInput.max = "10";
+    } else {
+      habitInput.min = "1";
+      habitInput.max = "40";
+      qazaInput.max = "40";
     }
-
-    const text = document.getElementById("ask-ai-input").value;
-    const out = window.AskAIAnalyzer.analyze(text, settings.language);
-
-    if (out.error) {
-      errBox.textContent = out.error;
-      errBox.classList.remove("hidden");
-      resCard.classList.add("hidden");
-      return;
-    }
-
-    document.getElementById("ask-ai-summary-text").textContent = out.summary;
-    document.getElementById("ask-ai-namaz-text").textContent = out.namazNote;
-    document.getElementById("ask-ai-episodes-list").innerHTML = out.episodes
-      .map(
-        (ep) => `
-      <div class="faq-item">
-        <div class="episode-header">
-          <h4>${escapeHtml(ep.title)}</h4>
-          <span class="legend-badge ${escapeHtml(ep.badgeClass)}">${escapeHtml(ep.badge)}</span>
-        </div>
-        <p>${escapeHtml(ep.explanation)}</p>
-      </div>
-    `
-      )
-      .join("");
-
-    resCard.classList.remove("hidden");
   }
 
   function setupEvents() {
     document.getElementById("mobile-menu-btn").addEventListener("click", () => {
-      const sidebar = document.getElementById("sidebar-nav");
-      setMenuOpen(!sidebar.classList.contains("open"));
-    });
-
-    document.addEventListener("keydown", (e) => {
-      if (e.key === "Escape") setMenuOpen(false);
+      const open = document.getElementById("sidebar-nav").classList.toggle("open");
+      document.getElementById("mobile-menu-btn").setAttribute("aria-expanded", String(open));
     });
 
     document.querySelectorAll(".nav-item").forEach((btn) => {
@@ -600,123 +952,251 @@
       });
     });
 
-    ["haiz-start", "haiz-end", "nifas-start", "nifas-end", "bm-date"].forEach((id) => {
+    ["haiz-start", "haiz-end", "haiz-prev-start", "haiz-prev-end", "nifas-start", "nifas-end", "isqaat-start", "isqaat-end", "bm-date"].forEach((id) => {
       document.getElementById(id).addEventListener("change", () => updateDatePreview(id, `${id}-preview`));
     });
 
-    document.getElementById("haiz-first-time").addEventListener("change", () => {
-      syncFirstTimeToggle("haiz-first-time", "haiz-habit");
+    document.getElementById("isqaat-limb").addEventListener("change", syncIsqaatBounds);
+
+    ["haiz", "nifas", "isqaat"].forEach((prefix) => {
+      document.getElementById(`${prefix}-first-time`).addEventListener("change", () => {
+        syncFirstTimeToggle(`${prefix}-first-time`, `${prefix}-habit`);
+      });
+      document.getElementById(`${prefix}-ramadan`).addEventListener("change", () => {
+        syncRamadanToggle(`${prefix}-ramadan`, `${prefix}-ramadan-override-wrap`, `${prefix}-qaza-override`);
+      });
     });
 
-    document.getElementById("nifas-first-time").addEventListener("change", () => {
-      syncFirstTimeToggle("nifas-first-time", "nifas-habit");
+    // Calendar month navigation
+    document.getElementById("btn-cal-prev").addEventListener("click", () => {
+      calMonth -= 1;
+      if (calMonth < 0) { calMonth = 11; calYear -= 1; }
+      renderCalendar();
+    });
+    document.getElementById("btn-cal-today").addEventListener("click", () => {
+      const now = new Date();
+      calYear = now.getFullYear();
+      calMonth = now.getMonth();
+      renderCalendar();
+    });
+    document.getElementById("btn-cal-next").addEventListener("click", () => {
+      calMonth += 1;
+      if (calMonth > 11) { calMonth = 0; calYear += 1; }
+      renderCalendar();
     });
 
     // Haiz Form
     document.getElementById("haiz-form").addEventListener("submit", (e) => {
       e.preventDefault();
-      runHaizCalculation(false);
+      const errBox = document.getElementById("haiz-error");
+      errBox.classList.add("hidden");
+
+      const res = F.calculateHaiz({
+        startStr: document.getElementById("haiz-start").value,
+        endStr: document.getElementById("haiz-end").value,
+        startTime: document.getElementById("haiz-start-time").value,
+        endTime: document.getElementById("haiz-end-time").value,
+        previousHabit: document.getElementById("haiz-habit").value,
+        purityDays: document.getElementById("haiz-purity").value,
+        prevHaizStart: document.getElementById("haiz-prev-start").value,
+        prevHaizEnd: document.getElementById("haiz-prev-end").value,
+        tuhrHabit: document.getElementById("haiz-tuhr-habit").value,
+        isFirstTime: document.getElementById("haiz-first-time").checked,
+        isRamadan: document.getElementById("haiz-ramadan").checked,
+        qazaOverride: document.getElementById("haiz-qaza-override").value,
+        notes: document.getElementById("haiz-notes").value,
+        lang: settings.language,
+        hijriOffset: settings.hijriOffset
+      });
+
+      if (res.error) {
+        errBox.textContent = res.error;
+        errBox.classList.remove("hidden");
+        document.getElementById("haiz-result-card").classList.add("hidden");
+        return;
+      }
+
+      lastHaizResult = res;
+      lastHaizSaved = false;
+      persistLastCalendarResult(res);
+      renderResult("haiz", res, lastHaizSaved);
+      showToast(T.messages.haizReady);
     });
 
     document.getElementById("btn-haiz-reset").addEventListener("click", () => {
       document.getElementById("haiz-form").reset();
       syncFirstTimeToggle("haiz-first-time", "haiz-habit");
+      syncRamadanToggle("haiz-ramadan", "haiz-ramadan-override-wrap", "haiz-qaza-override");
       document.getElementById("haiz-error").classList.add("hidden");
       document.getElementById("haiz-result-card").classList.add("hidden");
       document.getElementById("haiz-start-preview").textContent = "";
       document.getElementById("haiz-end-preview").textContent = "";
+      document.getElementById("haiz-prev-start-preview").textContent = "";
+      document.getElementById("haiz-prev-end-preview").textContent = "";
+      clearWhatsappLink("haiz");
       lastHaizResult = null;
       lastHaizSaved = false;
+    });
+
+    document.getElementById("btn-haiz-save").addEventListener("click", () => {
+      if (!lastHaizResult || lastHaizSaved) return;
+      if (saveResultToHistory(lastHaizResult, { silent: false })) {
+        lastHaizSaved = true;
+        renderResult("haiz", lastHaizResult, true);
+      }
+    });
+
+    document.getElementById("btn-haiz-copy").addEventListener("click", () => {
+      if (!lastHaizResult) return;
+      copyTextToClipboard(buildShareSummary(lastHaizResult));
     });
 
     // Nifas Form
     document.getElementById("nifas-form").addEventListener("submit", (e) => {
       e.preventDefault();
-      runNifasCalculation(false);
+      const errBox = document.getElementById("nifas-error");
+      errBox.classList.add("hidden");
+
+      const res = F.calculateNifas({
+        startStr: document.getElementById("nifas-start").value,
+        endStr: document.getElementById("nifas-end").value,
+        startTime: document.getElementById("nifas-start-time").value,
+        endTime: document.getElementById("nifas-end-time").value,
+        previousHabit: document.getElementById("nifas-habit").value,
+        isFirstTime: document.getElementById("nifas-first-time").checked,
+        isRamadan: document.getElementById("nifas-ramadan").checked,
+        qazaOverride: document.getElementById("nifas-qaza-override").value,
+        notes: document.getElementById("nifas-notes").value,
+        lang: settings.language,
+        hijriOffset: settings.hijriOffset
+      });
+
+      if (res.error) {
+        errBox.textContent = res.error;
+        errBox.classList.remove("hidden");
+        document.getElementById("nifas-result-card").classList.add("hidden");
+        return;
+      }
+
+      lastNifasResult = res;
+      lastNifasSaved = false;
+      persistLastCalendarResult(res);
+      renderResult("nifas", res, lastNifasSaved);
+      showToast(T.messages.nifasReady);
     });
 
     document.getElementById("btn-nifas-reset").addEventListener("click", () => {
       document.getElementById("nifas-form").reset();
       syncFirstTimeToggle("nifas-first-time", "nifas-habit");
+      syncRamadanToggle("nifas-ramadan", "nifas-ramadan-override-wrap", "nifas-qaza-override");
       document.getElementById("nifas-error").classList.add("hidden");
       document.getElementById("nifas-result-card").classList.add("hidden");
       document.getElementById("nifas-start-preview").textContent = "";
       document.getElementById("nifas-end-preview").textContent = "";
+      clearWhatsappLink("nifas");
       lastNifasResult = null;
       lastNifasSaved = false;
     });
 
-    // Separate Save to History handlers
-    document.getElementById("btn-haiz-save").addEventListener("click", () => {
-      if (!lastHaizResult) return;
-      if (lastHaizSaved) {
-        showToast(T.result.alreadySavedToast);
-        return;
-      }
-      const items = loadHistory();
-      items.unshift({
-        id: Date.now(),
-        type: lastHaizResult.type,
-        startFormatted: lastHaizResult.startFormatted,
-        endFormatted: lastHaizResult.endFormatted,
-        totalDays: lastHaizResult.totalDays,
-        statusText: lastHaizResult.statusText,
-        notes: (lastHaizResult.notes || "").trim()
-      });
-      if (saveHistory(items)) {
-        lastHaizSaved = true;
-        showToast(T.result.savedToast);
-      }
-    });
-
     document.getElementById("btn-nifas-save").addEventListener("click", () => {
-      if (!lastNifasResult) return;
-      if (lastNifasSaved) {
-        showToast(T.result.alreadySavedToast);
-        return;
-      }
-      const items = loadHistory();
-      items.unshift({
-        id: Date.now(),
-        type: lastNifasResult.type,
-        startFormatted: lastNifasResult.startFormatted,
-        endFormatted: lastNifasResult.endFormatted,
-        totalDays: lastNifasResult.totalDays,
-        statusText: lastNifasResult.statusText
-      });
-      if (saveHistory(items)) {
+      if (!lastNifasResult || lastNifasSaved) return;
+      if (saveResultToHistory(lastNifasResult, { silent: false })) {
         lastNifasSaved = true;
-        showToast(T.result.savedToast);
+        renderResult("nifas", lastNifasResult, true);
       }
     });
 
+    document.getElementById("btn-nifas-copy").addEventListener("click", () => {
+      if (!lastNifasResult) return;
+      copyTextToClipboard(buildShareSummary(lastNifasResult));
+    });
+
+    // Isqaat Form
+    document.getElementById("isqaat-form").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const errBox = document.getElementById("isqaat-error");
+      errBox.classList.add("hidden");
+
+      const res = F.calculateIsqaat({
+        startStr: document.getElementById("isqaat-start").value,
+        endStr: document.getElementById("isqaat-end").value,
+        startTime: document.getElementById("isqaat-start-time").value,
+        endTime: document.getElementById("isqaat-end-time").value,
+        limbStatus: document.getElementById("isqaat-limb").value,
+        previousHabit: document.getElementById("isqaat-habit").value,
+        purityDays: document.getElementById("isqaat-purity").value,
+        isFirstTime: document.getElementById("isqaat-first-time").checked,
+        isRamadan: document.getElementById("isqaat-ramadan").checked,
+        qazaOverride: document.getElementById("isqaat-qaza-override").value,
+        notes: document.getElementById("isqaat-notes").value,
+        lang: settings.language,
+        hijriOffset: settings.hijriOffset
+      });
+
+      if (res.error) {
+        errBox.textContent = res.error;
+        errBox.classList.remove("hidden");
+        document.getElementById("isqaat-result-card").classList.add("hidden");
+        return;
+      }
+
+      lastIsqaatResult = res;
+      lastIsqaatSaved = false;
+      persistLastCalendarResult(res);
+      renderResult("isqaat", res, lastIsqaatSaved);
+      showToast(T.messages.isqaatReady);
+    });
+
+    document.getElementById("btn-isqaat-reset").addEventListener("click", () => {
+      document.getElementById("isqaat-form").reset();
+      syncFirstTimeToggle("isqaat-first-time", "isqaat-habit");
+      syncRamadanToggle("isqaat-ramadan", "isqaat-ramadan-override-wrap", "isqaat-qaza-override");
+      document.getElementById("isqaat-error").classList.add("hidden");
+      document.getElementById("isqaat-result-card").classList.add("hidden");
+      syncIsqaatBounds();
+      document.getElementById("isqaat-start-preview").textContent = "";
+      document.getElementById("isqaat-end-preview").textContent = "";
+      clearWhatsappLink("isqaat");
+      lastIsqaatResult = null;
+      lastIsqaatSaved = false;
+    });
+
+    document.getElementById("btn-isqaat-save").addEventListener("click", () => {
+      if (!lastIsqaatResult || lastIsqaatSaved) return;
+      if (saveResultToHistory(lastIsqaatResult, { silent: false })) {
+        lastIsqaatSaved = true;
+        renderResult("isqaat", lastIsqaatResult, true);
+      }
+    });
+
+    document.getElementById("btn-isqaat-copy").addEventListener("click", () => {
+      if (!lastIsqaatResult) return;
+      copyTextToClipboard(buildShareSummary(lastIsqaatResult));
+    });
+
+    // Clear History with confirm()
     document.getElementById("btn-clear-history").addEventListener("click", () => {
-      const items = loadHistory();
-      if (!items.length) return;
-      if (!window.confirm(T.history.confirmClear)) return;
+      if (!loadHistory().length) return;
+      if (!window.confirm(T.messages.confirmClearHistory)) return;
       saveHistory([]);
       renderHistory();
+      renderCalendar();
       showToast(T.messages.historyCleared);
     });
 
+    // Settings
     document.getElementById("btn-save-settings").addEventListener("click", () => {
       settings.showHijri = document.getElementById("setting-hijri").checked;
-      settings.fontSize = document.getElementById("setting-font").value;
-      settings.language = document.getElementById("setting-lang").value;
+      settings.hijriOffset = normalizeHijriOffset(document.getElementById("setting-hijri-offset").value);
+      settings.fontSize = document.getElementById("setting-font").value === "large" ? "large" : "normal";
+      const langVal = document.getElementById("setting-lang").value;
+      settings.language = langVal === "en" || langVal === "ur" ? langVal : "roman-urdu";
       saveSettings();
       applySettings();
       bindStaticText();
-      refreshAllDatePreviews();
-
-      if (lastHaizResult && !document.getElementById("haiz-result-card").classList.contains("hidden")) {
-        runHaizCalculation(true);
-      }
-      if (lastNifasResult && !document.getElementById("nifas-result-card").classList.contains("hidden")) {
-        runNifasCalculation(true);
-      }
-      if (!document.getElementById("ask-ai-result-card").classList.contains("hidden")) {
-        runAskAI();
-      }
+      if (lastHaizResult) renderResult("haiz", lastHaizResult, lastHaizSaved);
+      if (lastNifasResult) renderResult("nifas", lastNifasResult, lastNifasSaved);
+      if (lastIsqaatResult) renderResult("isqaat", lastIsqaatResult, lastIsqaatSaved);
       renderCalendar();
       renderHistory();
       renderBookmarks();
@@ -739,20 +1219,20 @@
       const items = loadBookmarks();
       items.unshift({
         id: Date.now(),
-        dateISO: dateStr,
+        dateISO: F.formatISO(d),
         dateFormatted: F.formatDDMMYYYY(d),
-        hijri: F.formatHijri(d, settings.language),
+        hijri: F.formatHijri(d, settings.language, settings.hijriOffset),
         note
       });
-      if (saveBookmarks(items)) {
-        document.getElementById("bookmark-form").reset();
-        document.getElementById("bm-date-preview").textContent = "";
-        renderBookmarks();
-        showToast(T.bookmarks.savedToast);
-      }
+      saveBookmarks(items);
+      document.getElementById("bookmark-form").reset();
+      document.getElementById("bm-date-preview").textContent = "";
+      renderBookmarks();
+      renderCalendar();
+      showToast(T.bookmarks.savedToast);
     });
 
-    // Ask AI Events
+    // Masla Checker (Date Case Analyzer) Events
     document.getElementById("btn-ask-ai-example").addEventListener("click", () => {
       document.getElementById("ask-ai-input").value = T.askAi.sampleText;
       document.getElementById("ask-ai-error").classList.add("hidden");
@@ -766,11 +1246,454 @@
 
     document.getElementById("ask-ai-form").addEventListener("submit", (e) => {
       e.preventDefault();
-      runAskAI();
+      const errBox = document.getElementById("ask-ai-error");
+      const resCard = document.getElementById("ask-ai-result-card");
+      errBox.classList.add("hidden");
+
+      const text = document.getElementById("ask-ai-input").value;
+      const out = window.AskAIAnalyzer.analyze(text, settings.language, settings.hijriOffset);
+
+      if (out.error) {
+        errBox.textContent = out.error;
+        errBox.classList.remove("hidden");
+        resCard.classList.add("hidden");
+        return;
+      }
+
+      document.getElementById("ask-ai-summary-text").textContent = out.summary;
+      document.getElementById("ask-ai-namaz-text").textContent = out.namazNote;
+      document.getElementById("ask-ai-episodes-list").innerHTML = out.episodes
+        .map(
+          (ep) => `
+        <div class="faq-item">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;flex-wrap:wrap;margin-bottom:0.4rem;">
+            <h4 style="margin:0;">${escapeHtml(ep.title)}</h4>
+            <span class="legend-badge ${escapeHtml(ep.badgeClass)}">${escapeHtml(ep.badge)}</span>
+          </div>
+          <p>${escapeHtml(ep.explanation)}</p>
+        </div>
+      `
+        )
+        .join("");
+
+      resCard.classList.remove("hidden");
     });
+
+    // Escape key closes mobile drawer & calendar day detail
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") {
+        document.getElementById("sidebar-nav").classList.remove("open");
+        document.getElementById("mobile-menu-btn").setAttribute("aria-expanded", "false");
+        document.getElementById("cal-day-detail").classList.add("hidden");
+      }
+    });
+
+    // PIN Lock Events
+    document.getElementById("pin-settings-form").addEventListener("submit", (e) => {
+      e.preventDefault();
+      if (loadPinRecord()) {
+        handleChangePin();
+      } else {
+        handleSetPin();
+      }
+    });
+    document.getElementById("btn-pin-disable").addEventListener("click", handleDisablePin);
+    document.getElementById("pin-unlock-form").addEventListener("submit", handleUnlockPin);
+    document.getElementById("btn-pin-forgot").addEventListener("click", handleForgotPin);
+
+    // Backup Events
+    document.getElementById("btn-backup-export").addEventListener("click", handleExportBackup);
+    document.getElementById("backup-import-file").addEventListener("change", handleImportFileSelect);
+    document.getElementById("btn-backup-merge").addEventListener("click", () => applyPendingBackup("merge"));
+    document.getElementById("btn-backup-replace").addEventListener("click", () => applyPendingBackup("replace"));
+    document.getElementById("btn-backup-cancel").addEventListener("click", clearPendingBackup);
+  }
+
+  function hasWebCrypto() {
+    return Boolean(window.crypto && window.crypto.subtle && window.crypto.getRandomValues);
+  }
+
+  function loadPinRecord() {
+    const rec = safeGetJSON(STORAGE_PIN, null);
+    if (!rec || typeof rec !== "object" || typeof rec.salt !== "string" || typeof rec.hash !== "string") return null;
+    return rec;
+  }
+
+  function bytesToHex(bytes) {
+    return Array.from(bytes).map((b) => b.toString(16).padStart(2, "0")).join("");
+  }
+
+  async function hashPin(pin, saltHex) {
+    const enc = new TextEncoder();
+    const data = enc.encode(`${saltHex}:${pin}`);
+    const buf = await window.crypto.subtle.digest("SHA-256", data);
+    return bytesToHex(new Uint8Array(buf));
+  }
+
+  function generateSaltHex() {
+    const arr = new Uint8Array(16);
+    window.crypto.getRandomValues(arr);
+    return bytesToHex(arr);
+  }
+
+  function isValidPinFormat(pin) {
+    return typeof pin === "string" && /^\d{4}$/.test(pin);
+  }
+
+  function syncPinSettingsUI() {
+    const supported = hasWebCrypto();
+    const rec = loadPinRecord();
+    const enabled = Boolean(rec);
+
+    document.getElementById("pin-unsupported").classList.toggle("hidden", supported);
+    document.getElementById("pin-settings-form").classList.toggle("hidden", !supported);
+    document.getElementById("pin-status-text").textContent = enabled ? T.pin.statusEnabled : T.pin.statusDisabled;
+    document.getElementById("pin-current-wrap").classList.toggle("hidden", !enabled);
+    document.getElementById("btn-pin-set").classList.toggle("hidden", enabled);
+    document.getElementById("btn-pin-change").classList.toggle("hidden", !enabled);
+    document.getElementById("btn-pin-disable").classList.toggle("hidden", !enabled);
+  }
+
+  async function handleSetPin() {
+    const errBox = document.getElementById("pin-settings-error");
+    errBox.classList.add("hidden");
+    const p1 = document.getElementById("pin-new").value.trim();
+    const p2 = document.getElementById("pin-confirm").value.trim();
+    if (!isValidPinFormat(p1)) {
+      errBox.textContent = T.pin.errInvalidPin;
+      errBox.classList.remove("hidden");
+      return;
+    }
+    if (p1 !== p2) {
+      errBox.textContent = T.pin.errMismatch;
+      errBox.classList.remove("hidden");
+      return;
+    }
+    const salt = generateSaltHex();
+    const hash = await hashPin(p1, salt);
+    safeSetJSON(STORAGE_PIN, { salt, hash });
+    document.getElementById("pin-settings-form").reset();
+    syncPinSettingsUI();
+    showToast(T.pin.toastSet);
+  }
+
+  async function handleChangePin() {
+    const errBox = document.getElementById("pin-settings-error");
+    errBox.classList.add("hidden");
+    const rec = loadPinRecord();
+    if (!rec) return;
+    const cur = document.getElementById("pin-current").value.trim();
+    const p1 = document.getElementById("pin-new").value.trim();
+    const p2 = document.getElementById("pin-confirm").value.trim();
+    if (!isValidPinFormat(cur) || (await hashPin(cur, rec.salt)) !== rec.hash) {
+      errBox.textContent = T.pin.errWrongCurrent;
+      errBox.classList.remove("hidden");
+      return;
+    }
+    if (!isValidPinFormat(p1)) {
+      errBox.textContent = T.pin.errInvalidPin;
+      errBox.classList.remove("hidden");
+      return;
+    }
+    if (p1 !== p2) {
+      errBox.textContent = T.pin.errMismatch;
+      errBox.classList.remove("hidden");
+      return;
+    }
+    const salt = generateSaltHex();
+    const hash = await hashPin(p1, salt);
+    safeSetJSON(STORAGE_PIN, { salt, hash });
+    document.getElementById("pin-settings-form").reset();
+    syncPinSettingsUI();
+    showToast(T.pin.toastChanged);
+  }
+
+  async function handleDisablePin() {
+    const errBox = document.getElementById("pin-settings-error");
+    errBox.classList.add("hidden");
+    const rec = loadPinRecord();
+    if (!rec) return;
+    const cur = document.getElementById("pin-current").value.trim();
+    if (!isValidPinFormat(cur) || (await hashPin(cur, rec.salt)) !== rec.hash) {
+      errBox.textContent = T.pin.errWrongCurrent;
+      errBox.classList.remove("hidden");
+      return;
+    }
+    try { localStorage.removeItem(STORAGE_PIN); } catch (e) {}
+    document.getElementById("pin-settings-form").reset();
+    syncPinSettingsUI();
+    showToast(T.pin.toastDisabled);
+  }
+
+  async function handleUnlockPin(e) {
+    e.preventDefault();
+    const errBox = document.getElementById("pin-unlock-error");
+    errBox.classList.add("hidden");
+    const now = Date.now();
+    if (pinLockUntil > now) {
+      const secs = Math.ceil((pinLockUntil - now) / 1000);
+      errBox.textContent = `${T.pin.errLockout} ${secs}s`;
+      errBox.classList.remove("hidden");
+      return;
+    }
+    const rec = loadPinRecord();
+    if (!rec) {
+      document.getElementById("pin-lock-overlay").classList.add("hidden");
+      return;
+    }
+    const entered = document.getElementById("pin-unlock-input").value.trim();
+    if (!isValidPinFormat(entered)) {
+      errBox.textContent = T.pin.errInvalidPin;
+      errBox.classList.remove("hidden");
+      return;
+    }
+    const hashed = await hashPin(entered, rec.salt);
+    if (hashed === rec.hash) {
+      pinWrongTries = 0;
+      pinLockUntil = 0;
+      document.getElementById("pin-unlock-input").value = "";
+      document.getElementById("pin-lock-overlay").classList.add("hidden");
+      document.documentElement.classList.remove("pin-locked");
+    } else {
+      pinWrongTries += 1;
+      if (pinWrongTries >= 5) {
+        pinLockUntil = Date.now() + PIN_LOCKOUT_SECONDS * 1000;
+        pinWrongTries = 0;
+        errBox.textContent = `${T.pin.errLockout} ${PIN_LOCKOUT_SECONDS}s`;
+      } else {
+        errBox.textContent = T.pin.errWrongPin;
+      }
+      errBox.classList.remove("hidden");
+    }
+  }
+
+  function handleForgotPin() {
+    if (!window.confirm(T.pin.confirmErase1)) return;
+    if (!window.confirm(T.pin.confirmErase2)) return;
+    try {
+      localStorage.removeItem(STORAGE_PIN);
+      localStorage.removeItem(STORAGE_HISTORY);
+      localStorage.removeItem(STORAGE_BOOKMARKS);
+      localStorage.removeItem(STORAGE_SETTINGS);
+      localStorage.removeItem(STORAGE_LAST_RESULT);
+    } catch (e) {}
+    settings = loadSettings();
+    lastHaizResult = null;
+    lastNifasResult = null;
+    lastIsqaatResult = null;
+    lastCalendarResult = null;
+    document.getElementById("pin-lock-overlay").classList.add("hidden");
+    document.documentElement.classList.remove("pin-locked");
+    applySettings();
+    bindStaticText();
+    renderCalendar();
+    renderHistory();
+    renderBookmarks();
+    showToast(T.pin.toastErased);
+  }
+
+  function checkInitialPinLock() {
+    if (hasWebCrypto() && loadPinRecord()) {
+      document.documentElement.classList.add("pin-locked");
+      document.getElementById("pin-lock-overlay").classList.remove("hidden");
+    } else {
+      document.documentElement.classList.remove("pin-locked");
+    }
+  }
+
+  function handleExportBackup() {
+    const todayISO = F.formatISO(new Date());
+    const payload = {
+      schemaVersion: 1,
+      exportedAt: new Date().toISOString(),
+      settings: {
+        showHijri: settings.showHijri,
+        hijriOffset: settings.hijriOffset,
+        fontSize: settings.fontSize,
+        language: settings.language
+      },
+      history: loadHistory(),
+      bookmarks: loadBookmarks(),
+      lastCalendarResult: safeGetJSON(STORAGE_LAST_RESULT, null)
+    };
+    const json = JSON.stringify(payload, null, 2);
+    const blob = new Blob([json], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `hanafi-calc-backup-${todayISO}.json`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+    showToast(T.backup.toastExported);
+  }
+
+  function validateBackupPayload(obj) {
+    if (!obj || typeof obj !== "object" || Array.isArray(obj)) return null;
+    if (!Array.isArray(obj.history) || !Array.isArray(obj.bookmarks)) return null;
+
+    const cleanHistory = [];
+    for (const h of obj.history) {
+      if (!h || typeof h !== "object") return null;
+      if (h.startISO && !F.parseISODate(h.startISO)) return null;
+      if (h.endISO && !F.parseISODate(h.endISO)) return null;
+      cleanHistory.push({
+        id: typeof h.id === "number" ? h.id : Date.now() + cleanHistory.length,
+        type: h.type === "nifas" || h.type === "isqaat" ? h.type : "haiz",
+        isqaatLimbStatus: typeof h.isqaatLimbStatus === "string" ? h.isqaatLimbStatus : "",
+        startISO: typeof h.startISO === "string" ? h.startISO : "",
+        endISO: typeof h.endISO === "string" ? h.endISO : "",
+        startTime: typeof h.startTime === "string" ? h.startTime : "",
+        endTime: typeof h.endTime === "string" ? h.endTime : "",
+        elapsedHours: typeof h.elapsedHours === "number" ? h.elapsedHours : null,
+        startFormatted: typeof h.startFormatted === "string" ? h.startFormatted : "",
+        endFormatted: typeof h.endFormatted === "string" ? h.endFormatted : "",
+        totalDays: typeof h.totalDays === "number" ? h.totalDays : 0,
+        haizDays: typeof h.haizDays === "number" ? h.haizDays : null,
+        nifasDays: typeof h.nifasDays === "number" ? h.nifasDays : null,
+        istihazaDays: typeof h.istihazaDays === "number" ? h.istihazaDays : null,
+        isComplexCase: Boolean(h.isComplexCase),
+        isRamadan: Boolean(h.isRamadan),
+        qazaRoza: typeof h.qazaRoza === "number" ? h.qazaRoza : null,
+        statusText: typeof h.statusText === "string" ? h.statusText : "",
+        notes: typeof h.notes === "string" ? h.notes : ""
+      });
+    }
+
+    const cleanBookmarks = [];
+    for (const b of obj.bookmarks) {
+      if (!b || typeof b !== "object" || typeof b.note !== "string") return null;
+      if (b.dateISO && !F.parseISODate(b.dateISO)) return null;
+      cleanBookmarks.push({
+        id: typeof b.id === "number" ? b.id : Date.now() + cleanBookmarks.length,
+        dateISO: typeof b.dateISO === "string" ? b.dateISO : "",
+        dateFormatted: typeof b.dateFormatted === "string" ? b.dateFormatted : "",
+        hijri: typeof b.hijri === "string" ? b.hijri : "",
+        note: b.note
+      });
+    }
+
+    return {
+      settings: obj.settings && typeof obj.settings === "object" ? obj.settings : null,
+      history: cleanHistory,
+      bookmarks: cleanBookmarks,
+      lastCalendarResult: obj.lastCalendarResult && typeof obj.lastCalendarResult === "object" ? obj.lastCalendarResult : null
+    };
+  }
+
+  function clearPendingBackup() {
+    pendingBackupData = null;
+    document.getElementById("backup-import-file").value = "";
+    document.getElementById("backup-preview-box").classList.add("hidden");
+    document.getElementById("backup-error").classList.add("hidden");
+  }
+
+  function handleImportFileSelect(e) {
+    const errBox = document.getElementById("backup-error");
+    const previewBox = document.getElementById("backup-preview-box");
+    errBox.classList.add("hidden");
+    previewBox.classList.add("hidden");
+    pendingBackupData = null;
+
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+    if (file.size > MAX_BACKUP_BYTES) {
+      errBox.textContent = T.backup.errTooLarge;
+      errBox.classList.remove("hidden");
+      e.target.value = "";
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const parsed = JSON.parse(String(reader.result || ""));
+        const validated = validateBackupPayload(parsed);
+        if (!validated) {
+          errBox.textContent = T.backup.errInvalidJson;
+          errBox.classList.remove("hidden");
+          return;
+        }
+        pendingBackupData = validated;
+        document.getElementById("backup-preview-text").textContent =
+          `${T.backup.previewText} ${validated.history.length} / ${validated.bookmarks.length}`;
+        previewBox.classList.remove("hidden");
+      } catch (err) {
+        errBox.textContent = T.backup.errInvalidJson;
+        errBox.classList.remove("hidden");
+      }
+    };
+    reader.onerror = () => {
+      errBox.textContent = T.backup.errInvalidJson;
+      errBox.classList.remove("hidden");
+    };
+    reader.readAsText(file);
+  }
+
+  function applyPendingBackup(mode) {
+    if (!pendingBackupData) return;
+    if (mode === "replace" && !window.confirm(T.backup.confirmReplace)) return;
+
+    if (mode === "replace") {
+      saveHistory(pendingBackupData.history);
+      saveBookmarks(pendingBackupData.bookmarks);
+      if (pendingBackupData.settings) {
+        settings = {
+          showHijri: Boolean(pendingBackupData.settings.showHijri),
+          hijriOffset: normalizeHijriOffset(pendingBackupData.settings.hijriOffset),
+          fontSize: pendingBackupData.settings.fontSize === "large" ? "large" : "normal",
+          language: pendingBackupData.settings.language === "en" || pendingBackupData.settings.language === "ur"
+            ? pendingBackupData.settings.language
+            : "roman-urdu"
+        };
+        saveSettings();
+      }
+      if (pendingBackupData.lastCalendarResult) {
+        safeSetJSON(STORAGE_LAST_RESULT, pendingBackupData.lastCalendarResult);
+        lastCalendarResult = loadLastResult();
+      }
+    } else {
+      // Merge with deduplication
+      const curH = loadHistory();
+      const hSeen = new Set(curH.map((x) => `${x.type}|${x.startISO || x.startFormatted}|${x.endISO || x.endFormatted}|${x.statusText}`));
+      pendingBackupData.history.forEach((item) => {
+        const key = `${item.type}|${item.startISO || item.startFormatted}|${item.endISO || item.endFormatted}|${item.statusText}`;
+        if (!hSeen.has(key)) {
+          hSeen.add(key);
+          curH.push(item);
+        }
+      });
+      saveHistory(curH);
+
+      const curB = loadBookmarks();
+      const bSeen = new Set(curB.map((x) => `${x.dateISO || x.dateFormatted}|${x.note}`));
+      pendingBackupData.bookmarks.forEach((bm) => {
+        const key = `${bm.dateISO || bm.dateFormatted}|${bm.note}`;
+        if (!bSeen.has(key)) {
+          bSeen.add(key);
+          curB.push(bm);
+        }
+      });
+      saveBookmarks(curB);
+    }
+
+    clearPendingBackup();
+    applySettings();
+    bindStaticText();
+    renderCalendar();
+    renderHistory();
+    renderBookmarks();
+    showToast(T.backup.toastImported);
   }
 
   applySettings();
   bindStaticText();
+  ["haiz", "nifas", "isqaat"].forEach((prefix) => {
+    syncFirstTimeToggle(`${prefix}-first-time`, `${prefix}-habit`);
+    syncRamadanToggle(`${prefix}-ramadan`, `${prefix}-ramadan-override-wrap`, `${prefix}-qaza-override`);
+  });
+  syncIsqaatBounds();
   setupEvents();
+  checkInitialPinLock();
 })();
