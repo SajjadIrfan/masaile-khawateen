@@ -3,8 +3,8 @@
 
 window.ROMAN_URDU = {
   app: {
-    title: "Hanafi Haiz & Istihaza Calculator",
-    subtitle: "Khawateen ke sharai masail ka aasaan aur mustanad hisaab",
+    title: "Hanafi Taharah Guide",
+    subtitle: "Haiz, Nifas, Isqaat aur Istihaza ke liye offline Hanafi Fiqh guide",
     referenceLabel: "Mustanad Kitab (PDF):",
     referenceTitle: "Haddiya-e-Khawateen (Shaykh Muhammad Usman)",
     referenceUrl: "https://ia800508.us.archive.org/0/items/HaddiyaEKhawateenByShaykhMuhammadUsman/HaddiyaEKhawateenByShaykhMuhammadUsman.pdf"
@@ -13,6 +13,7 @@ window.ROMAN_URDU = {
     home: "Shuruat",
     haiz: "Haiz Calculator",
     nifas: "Nifas Calculator",
+    isqaat: "Isqaat Calculator",
     istihaza: "Istihaza",
     masail: "Hanafi Masail",
     calendar: "Tareekhon Ka Calendar",
@@ -20,7 +21,7 @@ window.ROMAN_URDU = {
     bookmarks: "Bookmarks (Tareekhein)",
     settings: "Settings",
     help: "Madad",
-    askAi: "Ask AI (Masla Poochein)"
+    askAi: "Masla Checker (Dates Se)"
   },
   home: {
     welcomeTitle: "Khush Aamdeed",
@@ -35,6 +36,8 @@ window.ROMAN_URDU = {
   form: {
     startDate: "Khoon Shuru Hone Ki Tareekh",
     endDate: "Khoon Band Hone Ki Tareekh",
+    startTime: "Shuru Hone Ka Waqt (Ikhtiyari)",
+    endTime: "Band Hone Ka Waqt (Ikhtiyari)",
     previousHabit: "Pichli Aadat",
     previousHabitPlaceholder: "Maslan: 5 din (khali chhorein agar pehli baar hai)",
     purityDays: "Paaki Ke Din",
@@ -44,12 +47,32 @@ window.ROMAN_URDU = {
     isFirstTime: "Kya yeh pehli baar hai? (Mubtadia)",
     calculate: "Hisaab Karein",
     reset: "Saaf Karein",
-    dateFormatHint: "Format: DD-MM-YYYY (Gregorian tareekh hisaab ke liye istemal hoti hai)",
-    hijriPreview: "Hijri Tareekh:"
+    dateFormatHint: "Format: DD-MM-YYYY (Gregorian tareekh hisaab ke liye istemal hoti hai). Sahi ghanton ke liye waqt (HH:MM) ikhtiyari hai.",
+    hijriPreview: "Hijri Tareekh:",
+    advancedSummary: "Advanced: Pichle Cycle Ki Tareekhein",
+    prevHaizStart: "Pichla Haiz Shuru Ki Tareekh",
+    prevHaizEnd: "Pichla Haiz Band Ki Tareekh",
+    tuhrHabit: "Aam Paaki Ki Aadat (Aadat-e-Tuhr, kam az kam 15 din)",
+    ramadanToggle: "Kya yeh din Ramadan mein aaye?",
+    ramadanOverrideLabel: "Ramadan mein aane wale Haiz/Nifas ke sahi din (khali chhorein agar tamam shumar karne hain)",
+    ramadanOverridePlaceholder: "Maslan: 3"
+  },
+  isqaatForm: {
+    title: "Isqaat / Hamal Calculator",
+    desc: "Miscarriage (isqaat) ke baad aane wale khoon ka Hanafi fiqh ke mutabiq hisaab. Aaza (limbs) ki halat chunna zaroori hai.",
+    limbLabel: "Aaza / Banawat Ki Halat (Zaroori)",
+    limbSelectPrompt: "Halat chunein...",
+    limbFormed: "Aaza / khalqat zahir thi (Nifas ke usool)",
+    limbUnformed: "Aaza zahir nahi thay (Haiz / Istihaza ke usool)",
+    limbUnsure: "Confirm nahi / shak hai (Mufti se mashwara)",
+    purityDaysLabel: "Isqaat se pehle paaki ke din (ikhtiyari)",
+    habitLabel: "Pichli Aadat (din, Nifas ya Haiz ke mutabiq)"
   },
   nifasForm: {
     deliveryDate: "Wiladat (Paidaish) Ki Tareekh",
     endDate: "Khoon Band Hone Ki Tareekh",
+    startTime: "Shuru Hone Ka Waqt (Ikhtiyari)",
+    endTime: "Band Hone Ka Waqt (Ikhtiyari)",
     previousHabit: "Pichli Aadat (Nifas ke din)",
     previousHabitPlaceholder: "Maslan: 30 din (khali chhorein agar pehli baar hai)",
     calculate: "Hisaab Karein",
@@ -62,9 +85,39 @@ window.ROMAN_URDU = {
     nifasDays: "Nifas Ke Din",
     istihazaDays: "Istihaza Ke Din",
     totalDays: "Kul Din",
+    exactHours: "Kul Ghante",
     status: "Sharai Haisiyat",
     saveToHistory: "Record Mein Mehfooz Karein",
-    savedToast: "Record kamyabi se mehfooz kar liya gaya hai."
+    alreadySaved: "Mehfooz Ho Chuka Hai",
+    savedToast: "Record kamyabi se mehfooz kar liya gaya hai.",
+    complexBadge: "Mufti / Aalima Se Jaanch Zaroori",
+    notCalculated: "Tay Nahi",
+    qazaRozaLabel: "Qaza Roze Wajib",
+    qazaRozaNote: "Haiz/Nifas mein namaz maaf hai (qaza nahi). Sirf Ramadan ke chhute hue rozon ki qaza karni hoti hai. Istihaza mein namaz aur roza dono farz hain.",
+    qazaRozaComplex: "Mufti se mashwara"
+  },
+  share: {
+    title: "Mufti / Aalima Ko Bhejein (Bila Naam Summary)",
+    complexHint: "Yeh masla pechida hai. Baraye meherbani is anonymous summary ko kisi Mufti ya Aalima ko bhej kar tasdeeq karwa lein.",
+    copyBtn: "Summary Copy Karein",
+    whatsappBtn: "WhatsApp par Bhejein",
+    copiedToast: "Summary copy ho gayi hai.",
+    copyFailedToast: "Copy nahi ho saka. Baraye meherbani manually copy karein.",
+    header: "Hanafi Fiqh Masla Summary (Bila Naam)",
+    typeLabel: "Qisam",
+    startLabel: "Shuru",
+    endLabel: "Band",
+    hijriApprox: "Taqreeban Hijri",
+    totalLabel: "Kul Muddat",
+    habitLabel: "Pichli Aadat",
+    purityLabel: "Paaki Ke Din",
+    prevCycleLabel: "Pichla Cycle",
+    tuhrHabitLabel: "Aadat-e-Tuhr",
+    isqaatLimbLabel: "Isqaat Aaza Halat",
+    qazaRozaLabel: "Qaza Roze",
+    notesLabel: "Notes",
+    statusLabel: "Ibtidai Natija",
+    footer: "Note: Yeh app ka ibtidai hisaab hai. Mukammal fatwa ke liye kisi mustanad Mufti/Aalima se rujoo karein."
   },
   messages: {
     haizReady: "Apka Haiz Calculator ka natija tayyar hai.",
@@ -72,12 +125,24 @@ window.ROMAN_URDU = {
     habitConsidered: "Is hisaab mein aapki pichli aadat ko madde nazar rakha gaya hai.",
     furtherCheckNeeded: "Aapke diye gaye data ki bunyaad par mazeed sharai jaanch zaroori hai.",
     errMissingDates: "Baraye meherbani shuru aur band hone ki dono tareekhein darj karein.",
+    errInvalidDate: "Darj ki gayi tareekh durust nahi hai. Baraye meherbani sahi calendar tareekh chunein.",
     errEndBeforeStart: "Khoon band hone ki tareekh shuru hone ki tareekh se pehle nahi ho sakti.",
-    errInvalidHabit: "Pichli Aadat 3 se 10 din ke darmiyan honi chahiye (Haiz ke liye).",
-    errInvalidNifasHabit: "Nifas ki pichli aadat 1 se 40 din ke darmiyan honi chahiye.",
-    errInvalidPurity: "Paaki ke din 0 ya us se zyada hone chahiye.",
+    errSingleTime: "Baraye meherbani shuru aur band dono ka waqt darj karein, ya dono khali chhorein.",
+    errInvalidTime: "Waqt ka format durust nahi hai (HH:MM).",
+    errEndBeforeStartTime: "Band hone ka waqt shuru hone ke waqt ke baad hona chahiye.",
+    errInvalidHabit: "Pichli Aadat 3 se 10 din ke darmiyan mukammal number (integer) honi chahiye.",
+    errInvalidNifasHabit: "Nifas ki pichli aadat 1 se 40 din ke darmiyan mukammal number (integer) honi chahiye.",
+    errInvalidPurity: "Paaki ke din 0 ya us se zyada mukammal number (integer) hone chahiye.",
+    errIsqaatLimb: "Baraye meherbani Isqaat ke liye aaza (limbs) ki halat zaroor chunein.",
+    errInvalidPrevCycle: "Pichle cycle ki tareekhein durust nahi hain (band hone ki tareekh shuru se pehle nahi ho sakti).",
+    errPrevCycleOverlap: "Pichle cycle ke band hone aur maujooda shuru hone ki tareekhon mein takrao hai.",
+    errInvalidTuhrHabit: "Aadat-e-Tuhr kam az kam 15 din mukammal number honi chahiye.",
+    errInvalidQazaOverride: "Ramadan ke din 0 aur calculated Haiz/Nifas dino ke darmiyan mukammal number hone chahiye.",
+    isqaatReady: "Apka Isqaat Calculator ka natija tayyar hai.",
+    confirmClearHistory: "Kya aap waqai tamam pichla record saaf karna chahti hain?",
     historyCleared: "Pichla record saaf kar diya gaya hai.",
-    settingsSaved: "Settings mehfooz kar li gayi hain."
+    settingsSaved: "Settings mehfooz kar li gayi hain.",
+    storageError: "Data mehfooz karne mein masla aaya. Browser storage check karein."
   },
   istihaza: {
     title: "Istihaza (Bimari Ka Khoon)",
@@ -103,7 +168,7 @@ window.ROMAN_URDU = {
       },
       {
         q: "Nifas ki muddat kitni hai?",
-        a: "Nifas ki kam az kam koi muddat nahi, aur zyada se zyada muddat 40 din hai. 40 din ke baad aane wala khoon Istihaza hota hai (agar aadat is se kam na ho)."
+        a: "Nifas ki kam az kam koi muddat nahi, aur zyada se zyada muddat 40 din (960 ghante) hai. 40 din ke baad aane wala khoon Istihaza hota hai (agar aadat is se kam na ho)."
       },
       {
         q: "Aadat (Pichli Aadat) badalne ka kya usool hai?",
@@ -118,7 +183,15 @@ window.ROMAN_URDU = {
     legendNifas: "Nifas",
     legendIstihaza: "Istihaza",
     legendPurity: "Paaki (Tuhr)",
-    noData: "Abhi koi hisaab nahi kiya gaya. Pehle Haiz ya Nifas Calculator se hisaab karein."
+    legendComplex: "Jaanch Zaroori",
+    legendShortPurity: "Kam Paaki (<15)",
+    legendBookmark: "Bookmark",
+    prevMonth: "Pichla Mahina",
+    nextMonth: "Agla Mahina",
+    todayLabel: "Aaj",
+    detailTitle: "Tareekh Ki Tafseel",
+    detailEmpty: "Is tareekh ka koi record ya bookmark nahi hai.",
+    noData: "Abhi koi hisaab nahi kiya gaya. Pehle Haiz, Nifas ya Isqaat Calculator se hisaab karein."
   },
   history: {
     title: "Pichla Record",
@@ -126,19 +199,24 @@ window.ROMAN_URDU = {
     empty: "Abhi tak koi record mehfooz nahi kiya gaya.",
     typeHaiz: "Haiz",
     typeNifas: "Nifas",
+    typeIsqaat: "Isqaat",
     dateRange: "Tareekh",
-    daysSummary: "Tafseel"
+    daysSummary: "Tafseel",
+    notesPrefix: "Note:"
   },
   settings: {
     title: "Settings",
     showHijri: "Hijri Tareekh Bhi Dikhayein",
     showHijriDesc: "Gregorian (DD-MM-YYYY) tareekh ke saath Hijri tareekh bhi nazar aayegi. Hisaab hamesha Gregorian tareekh se hi hoga.",
+    hijriOffset: "Hijri Tareekh Adjustment (Offset)",
+    hijriOffsetDesc: "Muqami chand (moon sighting) ke mutabiq Hijri tareekh -1, 0, ya +1 din adjust karein.",
     fontSize: "Likhai Ka Size",
     fontNormal: "Aam (Normal)",
     fontLarge: "Bada (Large)",
     language: "Zabaan (Language)",
     langRomanUrdu: "Roman Urdu",
     langEnglish: "English",
+    langUrdu: "Urdu (اردو)",
     save: "Settings Mehfooz Karein"
   },
   bookmarks: {
@@ -158,15 +236,15 @@ window.ROMAN_URDU = {
     howToUseTitle: "Istemaal Karne Ka Tareeqa",
     steps: [
       "1. 'Haiz Calculator' ya 'Nifas Calculator' par jayein.",
-      "2. Khoon shuru hone aur band hone ki tareekh chunein (DD-MM-YYYY format mein nazar aayegi).",
+      "2. Khoon shuru hone aur band hone ki tareekh chunein (DD-MM-YYYY format mein nazar aayegi). Durust ghanton ke liye waqt (HH:MM) ikhtiyari hai.",
       "3. Agar aapko apni pichli aadat aur paaki ke din yaad hain to woh darj karein.",
-      "4. 'Hisaab Karein' par click karein. Aapko fori Natija aur Sharai Wazahat mil jayegi."
+      "4. 'Hisaab Karein' par click karein. Aapko fori Natija, Sharai Wazahat aur Mufti/Aalima ko bhejne wali anonymous summary mil jayegi."
     ],
     bookNote: "Mazeed tafseel ke liye aap neeche di gayi kitab ka mutala kar sakti hain:"
   },
   askAi: {
-    title: "Ask AI (Masla Poochein)",
-    desc: "Apne masle ki poori tafseel (tareekhein, kitne din khoon aaya, delivery waghera) sada Roman Urdu mein likhein. System aapko Hanafi fiqh ke mutabiq har marhale ka alag aur aasaan hukm batayega.",
+    title: "Masla Checker (Dates Se)",
+    desc: "Apne masle ki poori tafseel (tareekhein, kitne din khoon aaya, delivery waghera) sada Roman Urdu mein likhein. Yeh offline rule-based analyzer hai (koi external AI nahi) jo Hanafi fiqh ke mutabiq har marhale ka ibtidai hukm batayega.",
     inputLabel: "Apna Masla Yahan Likhein",
     inputPlaceholder: "Misal: 6 oct ko delivery hui, 27 din khoon aaya phir band ho gaya, phir 16 nov ko 2 din spotting hui...",
     exampleBtn: "Misal Bharain",
@@ -177,7 +255,51 @@ window.ROMAN_URDU = {
     episodesTitle: "Har Marhale Ka Alag Hukm",
     namazTitle: "Namaz Aur Roze Ka Hukm",
     errEmpty: "Baraye meherbani pehle apna masla likhein.",
-    errNoDates: "Aapke likhe hue masle mein koi tareekh (maslan 6 oct, 16 nov) nahi mili. Baraye meherbani tareekhein aur din zaroor likhein.",
+    errNoDates: "Aapke likhe hue masle mein koi tareekh (maslan 6 oct, 16 nov, ya 06-10-2026) nahi mili. Baraye meherbani tareekhein aur din zaroor likhein.",
     sampleText: "6 oct ko delivery hui 27 din khoon aaya phir band ho gaya phir 16 nov ko 2 din phir se spotting hui phir ruk gaya aur phir 2 se 4 december phir se khoon aaya phir ruk gaya phir 10 december ko phir se aaya"
+  },
+  pin: {
+    title: "Local Privacy PIN Lock (4-Digit)",
+    desc: "Yeh sirf ek local screen lock hai (server ya full-device encryption nahi). Browser storage mein sirf random salt + SHA-256 hash mehfooz hota hai.",
+    unsupported: "Aapka browser crypto.subtle support nahi karta, is liye PIN lock dastiyab nahi hai.",
+    statusEnabled: "PIN Lock abhi ON hai.",
+    statusDisabled: "PIN Lock abhi OFF hai.",
+    currentPin: "Maujooda PIN (4 digits)",
+    newPin: "Naya PIN (4 digits)",
+    confirmPin: "Naya PIN Dobara Likhein",
+    setBtn: "PIN Set Karein",
+    changeBtn: "PIN Badlein",
+    disableBtn: "PIN Band Karein",
+    lockTitle: "App Locked",
+    lockSubtitle: "Aage badhne ke liye apna 4-digit PIN darj karein.",
+    unlockBtn: "Kholein",
+    unlockAria: "4-digit PIN darj karein",
+    forgotBtn: "PIN Bhool Gayi? Tamam Local Data Mitayein",
+    errInvalidPin: "PIN sirf 4 digits (0-9) ka hona chahiye.",
+    errMismatch: "Dono naye PIN match nahi karte.",
+    errWrongPin: "Ghalat PIN. Dobara koshish karein.",
+    errWrongCurrent: "Maujooda PIN ghalat hai.",
+    errLockout: "5 ghalat koshishon ke baad lock lag gaya hai. Intezar karein (seconds):",
+    toastSet: "4-digit PIN lock laga diya gaya hai.",
+    toastChanged: "PIN kamyabi se tabdeel ho gaya hai.",
+    toastDisabled: "PIN lock band kar diya gaya hai.",
+    confirmErase1: "Kya aap waqai apna PIN aur tamam local data (history, bookmarks, settings) mitana chahti hain?",
+    confirmErase2: "Aakhri tasdeeq: Yeh amal wapas nahi ho sakta. Kya tamam local data delete kar dein?",
+    toastErased: "Tamam local data mita diya gaya hai."
+  },
+  backup: {
+    title: "Local Backup (Export / Import JSON)",
+    desc: "Apna tamam record aur bookmarks JSON file mein save karein ya purana backup wapas laayein. Security ke liye PIN backup mein shamil nahi hota.",
+    exportBtn: "Backup Export Karein (JSON)",
+    importLabel: "Backup File Import Karein (.json, max 2 MB)",
+    mergeBtn: "Merge (Purana + Naya)",
+    replaceBtn: "Replace (Sirf Backup)",
+    cancelBtn: "Cancel",
+    previewText: "Backup tayyar hai. History records / Bookmarks:",
+    toastExported: "Backup file download ho gayi hai.",
+    toastImported: "Backup kamyabi se import ho gaya hai.",
+    errTooLarge: "File 2 MB se badi hai. Baraye meherbani chhoti backup JSON file chunein.",
+    errInvalidJson: "Backup file kharab ya invalid JSON hai. Koi data tabdeel nahi kiya gaya.",
+    confirmReplace: "Kya aap waqai maujooda tamam data hata kar backup se replace karna chahti hain?"
   }
 };
