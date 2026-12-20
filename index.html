@@ -1,27 +1,61 @@
 <!DOCTYPE html>
-<html lang="ur-Latn" dir="ltr">
+<html lang="en" dir="ltr">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#1f6f5c" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
-  <link rel="icon" type="image/png" sizes="192x192" href="./App%20icon/icon-192.png" />
-  <link rel="apple-touch-icon" href="./App%20icon/icon-192.png" />
   <link rel="manifest" href="manifest.json" />
-  <title>Hanafi Haiz &amp; Istihaza Calculator</title>
+  <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png" />
+  <link rel="apple-touch-icon" href="./icons/icon-192.png" />
+  <title>Hanafi Taharah Guide</title>
+  <script>
+    try {
+      var rawPin = localStorage.getItem("hanafi_calc_pin_v1");
+      if (rawPin && window.crypto && window.crypto.subtle) {
+        var parsedPin = JSON.parse(rawPin);
+        if (parsedPin && typeof parsedPin.salt === "string" && typeof parsedPin.hash === "string") {
+          document.documentElement.classList.add("pin-locked");
+        }
+      }
+    } catch (e) {}
+  </script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Nastaliq+Urdu:wght@400;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
+  <!-- Full-Screen Local Privacy PIN Lock Overlay -->
+  <div id="pin-lock-overlay" class="pin-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="pin-lock-title">
+    <div class="pin-card">
+      <div class="brand-icon" aria-hidden="true" style="margin:0 auto 0.75rem;">🔒</div>
+      <h2 id="pin-lock-title"></h2>
+      <p id="pin-lock-subtitle" class="hint-text"></p>
+      <form id="pin-unlock-form" class="calc-form" novalidate>
+        <input type="password" id="pin-unlock-input" class="pin-input ltr-num" inputmode="numeric" maxlength="4" pattern="[0-9]{4}" autocomplete="off" aria-label="Enter 4-digit PIN" />
+        <div id="pin-unlock-error" class="alert-error hidden" role="alert"></div>
+        <button type="submit" class="btn btn-primary" id="btn-pin-unlock"></button>
+      </form>
+      <button type="button" class="link-danger" id="btn-pin-forgot"></button>
+    </div>
+  </div>
+
   <div class="app-shell">
     <header class="top-header">
       <div class="brand">
-        <div class="brand-icon" aria-hidden="true">☪</div>
+        <div class="brand-icon" aria-hidden="true">
+          <svg viewBox="0 0 64 64" width="28" height="28" aria-hidden="true">
+            <g fill="none" stroke="#f6f8f7" stroke-width="3" stroke-linejoin="round">
+              <rect x="16" y="16" width="32" height="32" />
+              <rect x="16" y="16" width="32" height="32" transform="rotate(45 32 32)" />
+            </g>
+            <path d="M32 20 C38 28, 41 34, 32 43 C23 34, 26 28, 32 20 Z" fill="#f6f8f7" />
+          </svg>
+        </div>
         <div>
-          <h1 id="app-title">Hanafi Haiz &amp; Istihaza Calculator</h1>
+          <h1 id="app-title">Hanafi Taharah Guide</h1>
           <p id="app-subtitle" class="subtitle"></p>
         </div>
       </div>
@@ -33,6 +67,7 @@
         <button class="nav-item active" data-view="home" id="nav-home"></button>
         <button class="nav-item" data-view="haiz" id="nav-haiz"></button>
         <button class="nav-item" data-view="nifas" id="nav-nifas"></button>
+        <button class="nav-item" data-view="isqaat" id="nav-isqaat"></button>
         <button class="nav-item" data-view="ask-ai" id="nav-ask-ai"></button>
         <button class="nav-item" data-view="istihaza" id="nav-istihaza"></button>
         <button class="nav-item" data-view="masail" id="nav-masail"></button>
@@ -90,9 +125,20 @@
                   <small class="date-preview" id="haiz-start-preview"></small>
                 </div>
                 <div class="form-group">
+                  <label for="haiz-start-time" id="lbl-haiz-start-time"></label>
+                  <input type="time" id="haiz-start-time" />
+                </div>
+              </div>
+
+              <div class="form-row">
+                <div class="form-group">
                   <label for="haiz-end" id="lbl-haiz-end"></label>
                   <input type="date" id="haiz-end" required />
                   <small class="date-preview" id="haiz-end-preview"></small>
+                </div>
+                <div class="form-group">
+                  <label for="haiz-end-time" id="lbl-haiz-end-time"></label>
+                  <input type="time" id="haiz-end-time" />
                 </div>
               </div>
 
@@ -110,6 +156,37 @@
               <div class="form-group checkbox-group">
                 <input type="checkbox" id="haiz-first-time" />
                 <label for="haiz-first-time" id="lbl-haiz-first-time"></label>
+              </div>
+
+              <details class="advanced-details">
+                <summary id="haiz-advanced-summary"></summary>
+                <div class="advanced-body">
+                  <div class="form-row">
+                    <div class="form-group">
+                      <label for="haiz-prev-start" id="lbl-haiz-prev-start"></label>
+                      <input type="date" id="haiz-prev-start" />
+                      <small class="date-preview" id="haiz-prev-start-preview"></small>
+                    </div>
+                    <div class="form-group">
+                      <label for="haiz-prev-end" id="lbl-haiz-prev-end"></label>
+                      <input type="date" id="haiz-prev-end" />
+                      <small class="date-preview" id="haiz-prev-end-preview"></small>
+                    </div>
+                  </div>
+                  <div class="form-group">
+                    <label for="haiz-tuhr-habit" id="lbl-haiz-tuhr-habit"></label>
+                    <input type="number" id="haiz-tuhr-habit" min="15" max="365" step="1" inputmode="numeric" />
+                  </div>
+                </div>
+              </details>
+
+              <div class="form-group checkbox-group">
+                <input type="checkbox" id="haiz-ramadan" />
+                <label for="haiz-ramadan" id="lbl-haiz-ramadan"></label>
+              </div>
+              <div class="form-group hidden" id="haiz-ramadan-override-wrap">
+                <label for="haiz-qaza-override" id="lbl-haiz-qaza-override"></label>
+                <input type="number" id="haiz-qaza-override" min="0" max="10" step="1" inputmode="numeric" />
               </div>
 
               <div class="form-group">
@@ -133,7 +210,17 @@
               <h4 id="haiz-explanation-title"></h4>
               <ul id="haiz-explanation-list"></ul>
             </div>
-            <button type="button" class="btn btn-outline" id="btn-haiz-save"></button>
+            <div class="result-actions">
+              <button type="button" class="btn btn-outline" id="btn-haiz-save"></button>
+            </div>
+            <div id="haiz-share-box" class="share-box">
+              <h4 id="haiz-share-title"></h4>
+              <p id="haiz-share-hint" class="hint-text hidden"></p>
+              <div class="form-actions">
+                <button type="button" class="btn btn-secondary" id="btn-haiz-copy"></button>
+                <a class="btn btn-whatsapp disabled-link" id="btn-haiz-whatsapp" target="_blank" rel="noopener noreferrer" aria-disabled="true"></a>
+              </div>
+            </div>
           </div>
         </section>
 
@@ -151,9 +238,20 @@
                   <small class="date-preview" id="nifas-start-preview"></small>
                 </div>
                 <div class="form-group">
+                  <label for="nifas-start-time" id="lbl-nifas-start-time"></label>
+                  <input type="time" id="nifas-start-time" />
+                </div>
+              </div>
+
+              <div class="form-row">
+                <div class="form-group">
                   <label for="nifas-end" id="lbl-nifas-end"></label>
                   <input type="date" id="nifas-end" required />
                   <small class="date-preview" id="nifas-end-preview"></small>
+                </div>
+                <div class="form-group">
+                  <label for="nifas-end-time" id="lbl-nifas-end-time"></label>
+                  <input type="time" id="nifas-end-time" />
                 </div>
               </div>
 
@@ -166,6 +264,20 @@
                   <input type="checkbox" id="nifas-first-time" />
                   <label for="nifas-first-time" id="lbl-nifas-first-time"></label>
                 </div>
+              </div>
+
+              <div class="form-group checkbox-group">
+                <input type="checkbox" id="nifas-ramadan" />
+                <label for="nifas-ramadan" id="lbl-nifas-ramadan"></label>
+              </div>
+              <div class="form-group hidden" id="nifas-ramadan-override-wrap">
+                <label for="nifas-qaza-override" id="lbl-nifas-qaza-override"></label>
+                <input type="number" id="nifas-qaza-override" min="0" max="40" step="1" inputmode="numeric" />
+              </div>
+
+              <div class="form-group">
+                <label for="nifas-notes" id="lbl-nifas-notes"></label>
+                <textarea id="nifas-notes" rows="2" maxlength="500"></textarea>
               </div>
 
               <div id="nifas-error" class="alert-error hidden" role="alert"></div>
@@ -184,11 +296,122 @@
               <h4 id="nifas-explanation-title"></h4>
               <ul id="nifas-explanation-list"></ul>
             </div>
-            <button type="button" class="btn btn-outline" id="btn-nifas-save"></button>
+            <div class="result-actions">
+              <button type="button" class="btn btn-outline" id="btn-nifas-save"></button>
+            </div>
+            <div id="nifas-share-box" class="share-box">
+              <h4 id="nifas-share-title"></h4>
+              <p id="nifas-share-hint" class="hint-text hidden"></p>
+              <div class="form-actions">
+                <button type="button" class="btn btn-secondary" id="btn-nifas-copy"></button>
+                <a class="btn btn-whatsapp disabled-link" id="btn-nifas-whatsapp" target="_blank" rel="noopener noreferrer" aria-disabled="true"></a>
+              </div>
+            </div>
           </div>
         </section>
 
-        <!-- VIEW: ASK AI (MASLA POOCHEIN) -->
+        <!-- VIEW: ISQAAT CALCULATOR -->
+        <section id="view-isqaat" class="view">
+          <div class="card">
+            <h2 id="isqaat-title"></h2>
+            <p class="hint-text" id="isqaat-desc"></p>
+
+            <form id="isqaat-form" class="calc-form" novalidate>
+              <div class="form-group">
+                <label for="isqaat-limb" id="lbl-isqaat-limb"></label>
+                <select id="isqaat-limb" required>
+                  <option value="" id="opt-limb-prompt"></option>
+                  <option value="formed" id="opt-limb-formed"></option>
+                  <option value="unformed" id="opt-limb-unformed"></option>
+                  <option value="unsure" id="opt-limb-unsure"></option>
+                </select>
+              </div>
+
+              <div class="form-row">
+                <div class="form-group">
+                  <label for="isqaat-start" id="lbl-isqaat-start"></label>
+                  <input type="date" id="isqaat-start" required />
+                  <small class="date-preview" id="isqaat-start-preview"></small>
+                </div>
+                <div class="form-group">
+                  <label for="isqaat-start-time" id="lbl-isqaat-start-time"></label>
+                  <input type="time" id="isqaat-start-time" />
+                </div>
+              </div>
+
+              <div class="form-row">
+                <div class="form-group">
+                  <label for="isqaat-end" id="lbl-isqaat-end"></label>
+                  <input type="date" id="isqaat-end" required />
+                  <small class="date-preview" id="isqaat-end-preview"></small>
+                </div>
+                <div class="form-group">
+                  <label for="isqaat-end-time" id="lbl-isqaat-end-time"></label>
+                  <input type="time" id="isqaat-end-time" />
+                </div>
+              </div>
+
+              <div class="form-row">
+                <div class="form-group">
+                  <label for="isqaat-habit" id="lbl-isqaat-habit"></label>
+                  <input type="number" id="isqaat-habit" min="1" max="40" step="1" inputmode="numeric" />
+                </div>
+                <div class="form-group">
+                  <label for="isqaat-purity" id="lbl-isqaat-purity"></label>
+                  <input type="number" id="isqaat-purity" min="0" max="365" step="1" inputmode="numeric" />
+                </div>
+              </div>
+
+              <div class="form-group checkbox-group">
+                <input type="checkbox" id="isqaat-first-time" />
+                <label for="isqaat-first-time" id="lbl-isqaat-first-time"></label>
+              </div>
+
+              <div class="form-group checkbox-group">
+                <input type="checkbox" id="isqaat-ramadan" />
+                <label for="isqaat-ramadan" id="lbl-isqaat-ramadan"></label>
+              </div>
+              <div class="form-group hidden" id="isqaat-ramadan-override-wrap">
+                <label for="isqaat-qaza-override" id="lbl-isqaat-qaza-override"></label>
+                <input type="number" id="isqaat-qaza-override" min="0" max="40" step="1" inputmode="numeric" />
+              </div>
+
+              <div class="form-group">
+                <label for="isqaat-notes" id="lbl-isqaat-notes"></label>
+                <textarea id="isqaat-notes" rows="2" maxlength="500"></textarea>
+              </div>
+
+              <div id="isqaat-error" class="alert-error hidden" role="alert"></div>
+
+              <div class="form-actions">
+                <button type="submit" class="btn btn-primary" id="btn-isqaat-calc"></button>
+                <button type="button" class="btn btn-secondary" id="btn-isqaat-reset"></button>
+              </div>
+            </form>
+          </div>
+
+          <div id="isqaat-result-card" class="card result-card hidden">
+            <h3 id="isqaat-result-title"></h3>
+            <div class="result-stats" id="isqaat-result-stats"></div>
+            <div class="explanation-box">
+              <h4 id="isqaat-explanation-title"></h4>
+              <ul id="isqaat-explanation-list"></ul>
+            </div>
+            <div class="result-actions">
+              <button type="button" class="btn btn-outline" id="btn-isqaat-save"></button>
+            </div>
+            <div id="isqaat-share-box" class="share-box">
+              <h4 id="isqaat-share-title"></h4>
+              <p id="isqaat-share-hint" class="hint-text hidden"></p>
+              <div class="form-actions">
+                <button type="button" class="btn btn-secondary" id="btn-isqaat-copy"></button>
+                <a class="btn btn-whatsapp disabled-link" id="btn-isqaat-whatsapp" target="_blank" rel="noopener noreferrer" aria-disabled="true"></a>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- VIEW: MASLA CHECKER / DATE CASE ANALYZER -->
         <section id="view-ask-ai" class="view">
           <div class="card">
             <h2 id="ask-ai-title"></h2>
@@ -254,7 +477,17 @@
             <h2 id="calendar-title"></h2>
             <p id="calendar-desc"></p>
             <div class="calendar-legend" id="calendar-legend"></div>
-            <div id="calendar-container" class="calendar-grid"></div>
+            <div class="cal-nav">
+              <button type="button" class="btn btn-secondary btn-sm" id="btn-cal-prev"></button>
+              <div class="cal-nav-center">
+                <h3 id="cal-month-title"></h3>
+                <button type="button" class="btn btn-outline btn-sm" id="btn-cal-today"></button>
+              </div>
+              <button type="button" class="btn btn-secondary btn-sm" id="btn-cal-next"></button>
+            </div>
+            <div class="cal-weekdays" id="cal-weekdays"></div>
+            <div id="calendar-container" class="monthly-grid"></div>
+            <div id="cal-day-detail" class="cal-day-detail hidden"></div>
           </div>
         </section>
 
@@ -310,6 +543,18 @@
             </div>
 
             <div class="setting-item">
+              <div>
+                <label for="setting-hijri-offset" id="lbl-setting-hijri-offset" class="setting-label"></label>
+                <p id="setting-hijri-offset-desc" class="hint-text"></p>
+              </div>
+              <select id="setting-hijri-offset" class="ltr-num">
+                <option value="-1">-1</option>
+                <option value="0">0</option>
+                <option value="1">+1</option>
+              </select>
+            </div>
+
+            <div class="setting-item">
               <label for="setting-font" id="lbl-setting-font" class="setting-label"></label>
               <select id="setting-font">
                 <option value="normal" id="opt-font-normal"></option>
@@ -322,11 +567,65 @@
               <select id="setting-lang">
                 <option value="roman-urdu" id="opt-lang-ur"></option>
                 <option value="en" id="opt-lang-en"></option>
+                <option value="ur" id="opt-lang-urdu"></option>
               </select>
             </div>
 
-            <div class="form-actions">
+            <div class="form-actions" style="margin-top:1rem;">
               <button type="button" class="btn btn-primary" id="btn-save-settings"></button>
+            </div>
+          </div>
+
+          <!-- Local Privacy PIN Lock Settings Card -->
+          <div class="card">
+            <h2 id="pin-settings-title"></h2>
+            <p class="hint-text" id="pin-settings-desc"></p>
+            <div id="pin-unsupported" class="alert-error hidden"></div>
+            <p id="pin-status-text" style="font-weight:600;margin-bottom:0.85rem;"></p>
+
+            <form id="pin-settings-form" class="calc-form" novalidate>
+              <div class="form-group hidden" id="pin-current-wrap">
+                <label for="pin-current" id="lbl-pin-current"></label>
+                <input type="password" id="pin-current" class="pin-input ltr-num" inputmode="numeric" maxlength="4" autocomplete="off" />
+              </div>
+              <div class="form-row">
+                <div class="form-group">
+                  <label for="pin-new" id="lbl-pin-new"></label>
+                  <input type="password" id="pin-new" class="pin-input ltr-num" inputmode="numeric" maxlength="4" autocomplete="off" />
+                </div>
+                <div class="form-group">
+                  <label for="pin-confirm" id="lbl-pin-confirm"></label>
+                  <input type="password" id="pin-confirm" class="pin-input ltr-num" inputmode="numeric" maxlength="4" autocomplete="off" />
+                </div>
+              </div>
+              <div id="pin-settings-error" class="alert-error hidden" role="alert"></div>
+              <div class="form-actions">
+                <button type="submit" class="btn btn-primary" id="btn-pin-set"></button>
+                <button type="submit" class="btn btn-primary hidden" id="btn-pin-change"></button>
+                <button type="button" class="btn btn-secondary hidden" id="btn-pin-disable"></button>
+              </div>
+            </form>
+          </div>
+
+          <!-- Local Backup (Export / Import JSON) Card -->
+          <div class="card">
+            <h2 id="backup-title"></h2>
+            <p class="hint-text" id="backup-desc"></p>
+            <div class="form-actions" style="margin-bottom:1rem;">
+              <button type="button" class="btn btn-primary" id="btn-backup-export"></button>
+            </div>
+            <div class="form-group">
+              <label for="backup-import-file" id="lbl-backup-import"></label>
+              <input type="file" id="backup-import-file" accept=".json,application/json" />
+            </div>
+            <div id="backup-error" class="alert-error hidden" role="alert" style="margin-top:0.75rem;"></div>
+            <div id="backup-preview-box" class="explanation-box hidden" style="margin-top:0.85rem;">
+              <p id="backup-preview-text" style="font-weight:600;margin-bottom:0.65rem;"></p>
+              <div class="form-actions">
+                <button type="button" class="btn btn-primary btn-sm" id="btn-backup-merge"></button>
+                <button type="button" class="btn btn-secondary btn-sm" id="btn-backup-replace"></button>
+                <button type="button" class="btn btn-secondary btn-sm" id="btn-backup-cancel"></button>
+              </div>
             </div>
           </div>
         </section>
@@ -349,19 +648,21 @@
 
   <script src="lang/roman-urdu.js"></script>
   <script src="lang/english.js"></script>
+  <script src="lang/urdu.js"></script>
   <script src="fiqh.js"></script>
   <script src="ask-ai.js"></script>
   <script src="app.js"></script>
   <script>
     if ("serviceWorker" in navigator) {
-      const hadController = Boolean(navigator.serviceWorker.controller);
-      let refreshing = false;
-      navigator.serviceWorker.addEventListener("controllerchange", () => {
-        if (!hadController || refreshing) return;
-        refreshing = true;
-        window.location.reload();
+      var hadController = Boolean(navigator.serviceWorker.controller);
+      var refreshing = false;
+      navigator.serviceWorker.addEventListener("controllerchange", function () {
+        if (hadController && !refreshing) {
+          refreshing = true;
+          window.location.reload();
+        }
       });
-      navigator.serviceWorker.register("./sw.js").catch((err) => {
+      navigator.serviceWorker.register("./sw.js").catch(function (err) {
         console.warn("Service Worker registration failed:", err);
       });
     }
