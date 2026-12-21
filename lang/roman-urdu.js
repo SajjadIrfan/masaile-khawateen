@@ -7,7 +7,7 @@ window.ROMAN_URDU = {
     subtitle: "Haiz, Nifas, Isqaat aur Istihaza ke liye offline Hanafi Fiqh guide",
     referenceLabel: "Mustanad Kitab (PDF):",
     referenceTitle: "Haddiya-e-Khawateen (Shaykh Muhammad Usman)",
-    referenceUrl: "https://ia800508.us.archive.org/0/items/HaddiyaEKhawateenByShaykhMuhammadUsman/HaddiyaEKhawateenByShaykhMuhammadUsman.pdf"
+    referenceUrl: "https://archive.org/details/HaddiyaEKhawateenByShaykhMuhammadUsman"
   },
   nav: {
     home: "Shuruat",
@@ -52,7 +52,8 @@ window.ROMAN_URDU = {
     advancedSummary: "Advanced: Pichle Cycle Ki Tareekhein",
     prevHaizStart: "Pichla Haiz Shuru Ki Tareekh",
     prevHaizEnd: "Pichla Haiz Band Ki Tareekh",
-    tuhrHabit: "Aam Paaki Ki Aadat (Aadat-e-Tuhr, kam az kam 15 din)",
+    tuhrHabit: "Aam Paaki Ki Aadat (Aadat-e-Tuhr, 15–365 din)",
+    maRoofahNote: "Note: Pechida Ma'roofah / Mudarribah (lagatar khoon) ke splits ke liye Mufti/Aalima se rujoo zaroori hai.",
     ramadanToggle: "Kya yeh din Ramadan mein aaye?",
     ramadanOverrideLabel: "Ramadan mein aane wale Haiz/Nifas ke sahi din (khali chhorein agar tamam shumar karne hain)",
     ramadanOverridePlaceholder: "Maslan: 3"
@@ -66,7 +67,13 @@ window.ROMAN_URDU = {
     limbUnformed: "Aaza zahir nahi thay (Haiz / Istihaza ke usool)",
     limbUnsure: "Confirm nahi / shak hai (Mufti se mashwara)",
     purityDaysLabel: "Isqaat se pehle paaki ke din (ikhtiyari)",
-    habitLabel: "Pichli Aadat (din, Nifas ya Haiz ke mutabiq)"
+    habitLabel: "Pichli Aadat (din, Nifas ya Haiz ke mutabiq)",
+    habitLabelFormed: "Pichli Nifas Aadat (1–40 din)",
+    habitLabelUnformed: "Pichli Haiz Aadat (3–10 din)",
+    habitLabelUnsure: "Pichli Aadat (Band — Mufti se mashwara)",
+    habitPlaceholderFormed: "Maslan: 30 din",
+    habitPlaceholderUnformed: "Maslan: 5 din",
+    habitUnsureNote: "Aaza ki halat confirm na hone ki wajah se aadat input band hai. Mufti/Aalima se mashwara karein."
   },
   nifasForm: {
     deliveryDate: "Wiladat (Paidaish) Ki Tareekh",
@@ -93,7 +100,7 @@ window.ROMAN_URDU = {
     complexBadge: "Mufti / Aalima Se Jaanch Zaroori",
     notCalculated: "Tay Nahi",
     qazaRozaLabel: "Qaza Roze Wajib",
-    qazaRozaNote: "Haiz/Nifas mein namaz maaf hai (qaza nahi). Sirf Ramadan ke chhute hue rozon ki qaza karni hoti hai. Istihaza mein namaz aur roza dono farz hain.",
+    qazaRozaNote: "Haiz/Nifas mein namaz maaf hai (qaza nahi). Sirf Ramadan ke chhute hue rozon ki qaza karni hoti hai. Istihaza mein namaz aur roza dono farz hain. Exact rozon ka ta'alluq Fajr se Maghrib ke waqt se hai; farq ho to override count daalein.",
     qazaRozaComplex: "Mufti se mashwara"
   },
   share: {
@@ -135,8 +142,12 @@ window.ROMAN_URDU = {
     errInvalidPurity: "Paaki ke din 0 ya us se zyada mukammal number (integer) hone chahiye.",
     errIsqaatLimb: "Baraye meherbani Isqaat ke liye aaza (limbs) ki halat zaroor chunein.",
     errInvalidPrevCycle: "Pichle cycle ki tareekhein durust nahi hain (band hone ki tareekh shuru se pehle nahi ho sakti).",
-    errPrevCycleOverlap: "Pichle cycle ke band hone aur maujooda shuru hone ki tareekhon mein takrao hai.",
-    errInvalidTuhrHabit: "Aadat-e-Tuhr kam az kam 15 din mukammal number honi chahiye.",
+    errPrevStartAfterCurrent: "Pichle Haiz ki shuru tareekh maujooda shuru tareekh se pehle honi chahiye.",
+    errPrevCycleOverlap: "Pichle cycle ke band hone ki tareekh maujooda shuru hone ki tareekh se pehle honi chahiye (takrao nahi hona chahiye).",
+    errPurityMismatch: "Paaki ke din pichli band tareekh ke hisaab se match nahi karte. Manual aur calculated value check karein.",
+    errInvalidTuhrHabit: "Aadat-e-Tuhr 15 se 365 din ke darmiyan mukammal number (integer) honi chahiye.",
+    errInvalidIsqaatHaizHabit: "Isqaat (aaza zahir nahi) mein Haiz ki pichli aadat 3 se 10 din ke darmiyan honi chahiye.",
+    errInvalidIsqaatNifasHabit: "Isqaat (aaza zahir thay) mein Nifas ki pichli aadat 1 se 40 din ke darmiyan honi chahiye.",
     errInvalidQazaOverride: "Ramadan ke din 0 aur calculated Haiz/Nifas dino ke darmiyan mukammal number hone chahiye.",
     isqaatReady: "Apka Isqaat Calculator ka natija tayyar hai.",
     confirmClearHistory: "Kya aap waqai tamam pichla record saaf karna chahti hain?",
@@ -259,27 +270,27 @@ window.ROMAN_URDU = {
     sampleText: "6 oct ko delivery hui 27 din khoon aaya phir band ho gaya phir 16 nov ko 2 din phir se spotting hui phir ruk gaya aur phir 2 se 4 december phir se khoon aaya phir ruk gaya phir 10 december ko phir se aaya"
   },
   pin: {
-    title: "Local Privacy PIN Lock (4-Digit)",
-    desc: "Yeh sirf ek local screen lock hai (server ya full-device encryption nahi). Browser storage mein sirf random salt + SHA-256 hash mehfooz hota hai.",
+    title: "Local Privacy PIN Lock (4–6 Digits)",
+    desc: "Yeh sirf ek local screen lock hai (server ya full-device encryption nahi). Browser storage mein records unencrypted rehte hain aur DevTools/device access se mehfooz nahi hote. PIN ka sirf random salt + SHA-256 hash store hota hai.",
     unsupported: "Aapka browser crypto.subtle support nahi karta, is liye PIN lock dastiyab nahi hai.",
     statusEnabled: "PIN Lock abhi ON hai.",
     statusDisabled: "PIN Lock abhi OFF hai.",
-    currentPin: "Maujooda PIN (4 digits)",
-    newPin: "Naya PIN (4 digits)",
+    currentPin: "Maujooda PIN (4–6 digits)",
+    newPin: "Naya PIN (4–6 digits)",
     confirmPin: "Naya PIN Dobara Likhein",
     setBtn: "PIN Set Karein",
     changeBtn: "PIN Badlein",
     disableBtn: "PIN Band Karein",
     lockTitle: "App Locked",
-    lockSubtitle: "Aage badhne ke liye apna 4-digit PIN darj karein.",
+    lockSubtitle: "Aage badhne ke liye apna 4–6 digit PIN darj karein.",
     unlockBtn: "Kholein",
-    unlockAria: "4-digit PIN darj karein",
+    unlockAria: "4 se 6 digit PIN darj karein",
     forgotBtn: "PIN Bhool Gayi? Tamam Local Data Mitayein",
-    errInvalidPin: "PIN sirf 4 digits (0-9) ka hona chahiye.",
+    errInvalidPin: "PIN 4 se 6 digits (0-9) ka hona chahiye.",
     errMismatch: "Dono naye PIN match nahi karte.",
     errWrongPin: "Ghalat PIN. Dobara koshish karein.",
     errWrongCurrent: "Maujooda PIN ghalat hai.",
-    errLockout: "5 ghalat koshishon ke baad lock lag gaya hai. Intezar karein (seconds):",
+    errLockout: "Zyada ghalat koshishon ki wajah se aarzi lock lag gaya hai. Intezar karein (seconds):",
     toastSet: "4-digit PIN lock laga diya gaya hai.",
     toastChanged: "PIN kamyabi se tabdeel ho gaya hai.",
     toastDisabled: "PIN lock band kar diya gaya hai.",
@@ -301,5 +312,9 @@ window.ROMAN_URDU = {
     errTooLarge: "File 2 MB se badi hai. Baraye meherbani chhoti backup JSON file chunein.",
     errInvalidJson: "Backup file kharab ya invalid JSON hai. Koi data tabdeel nahi kiya gaya.",
     confirmReplace: "Kya aap waqai maujooda tamam data hata kar backup se replace karna chahti hain?"
+  },
+  swUpdate: {
+    bannerText: "Naya update tayyar hai — reload karke naya version istemal karein.",
+    reloadBtn: "Reload Karein"
   }
 };
