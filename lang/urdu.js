@@ -6,7 +6,7 @@ window.URDU = {
     subtitle: "حیض، نفاس، اسقاط اور استحاضہ کے لیے آف لائن حنفی فقہ گائیڈ",
     referenceLabel: "مستند کتاب (PDF):",
     referenceTitle: "ہدیۃ الخواتین (شیخ محمد عثمان)",
-    referenceUrl: "https://ia800508.us.archive.org/0/items/HaddiyaEKhawateenByShaykhMuhammadUsman/HaddiyaEKhawateenByShaykhMuhammadUsman.pdf"
+    referenceUrl: "https://archive.org/details/HaddiyaEKhawateenByShaykhMuhammadUsman"
   },
   nav: {
     home: "شروعات",
@@ -51,7 +51,8 @@ window.URDU = {
     advancedSummary: "ایڈوانسڈ: پچھلے سائیکل کی تاریخیں",
     prevHaizStart: "پچھلا حیض شروع ہونے کی تاریخ",
     prevHaizEnd: "پچھلا حیض بند ہونے کی تاریخ",
-    tuhrHabit: "عام پاکی کی عادت (عادتِ طہر، کم از کم 15 دن)",
+    tuhrHabit: "عام پاکی کی عادت (عادتِ طہر، 15 تا 365 دن)",
+    maRoofahNote: "نوٹ: معروفہ / مضاربہ (مسلسل خون) کی پیچیدہ تقسیم کے لیے مفتی یا عالمہ سے رجوع ضروری ہے۔",
     ramadanToggle: "کیا یہ دن رمضان میں آئے؟",
     ramadanOverrideLabel: "رمضان میں آنے والے حیض/نفاس کے درست دن (تمام دن شمار کرنے کے لیے خالی چھوڑیں)",
     ramadanOverridePlaceholder: "مثلاً: 3"
@@ -65,7 +66,13 @@ window.URDU = {
     limbUnformed: "اعضا ظاہر نہیں تھے (حیض / استحاضہ کے اصول)",
     limbUnsure: "تصدیق نہیں / شک ہے (مفتی سے مشورہ)",
     purityDaysLabel: "اسقاط سے پہلے پاکی کے دن (اختیاری)",
-    habitLabel: "پچھلی عادت (دن، نفاس یا حیض کے مطابق)"
+    habitLabel: "پچھلی عادت (دن، نفاس یا حیض کے مطابق)",
+    habitLabelFormed: "پچھلی نفاس عادت (1 تا 40 دن)",
+    habitLabelUnformed: "پچھلی حیض عادت (3 تا 10 دن)",
+    habitLabelUnsure: "پچھلی عادت (بند — مفتی سے مشورہ)",
+    habitPlaceholderFormed: "مثلاً: 30 دن",
+    habitPlaceholderUnformed: "مثلاً: 5 دن",
+    habitUnsureNote: "اعضا کی حالت غیر واضح ہونے کی وجہ سے عادت کا خانہ بند ہے۔ مفتی یا عالمہ سے مشورہ کریں۔"
   },
   nifasForm: {
     deliveryDate: "ولادت (پیدائش) کی تاریخ",
@@ -92,7 +99,7 @@ window.URDU = {
     complexBadge: "مفتی / عالمہ سے جانچ ضروری",
     notCalculated: "طے نہیں",
     qazaRozaLabel: "قضا روزے واجب",
-    qazaRozaNote: "حیض/نفاس میں نماز معاف ہے (قضا نہیں)۔ صرف رمضان کے چھوٹے ہوئے روزوں کی قضا واجب ہے۔ استحاضہ میں نماز اور روزہ دونوں فرض ہیں۔",
+    qazaRozaNote: "حیض/نفاس میں نماز معاف ہے (قضا نہیں)۔ صرف رمضان کے چھوٹے ہوئے روزوں کی قضا واجب ہے۔ استحاضہ میں نماز اور روزہ دونوں فرض ہیں۔ درست روزوں کا دارومدار فجر تا مغرب حدود پر ہے؛ فرق ہو تو خود دن درج کریں۔",
     qazaRozaComplex: "مفتی سے مشورہ"
   },
   share: {
@@ -134,8 +141,12 @@ window.URDU = {
     errInvalidPurity: "پاکی کے دن 0 یا اس سے زیادہ مکمل عدد ہونے چاہئیں۔",
     errIsqaatLimb: "براہ کرم اسقاط کے لیے اعضا کی حالت ضرور منتخب کریں۔",
     errInvalidPrevCycle: "پچھلے سائیکل کی تاریخیں درست نہیں ہیں۔",
+    errPrevStartAfterCurrent: "پچھلے حیض کی شروع تاریخ موجودہ شروع تاریخ سے پہلے ہونی چاہیے۔",
     errPrevCycleOverlap: "پچھلے سائیکل کے بند ہونے اور موجودہ شروع ہونے کی تاریخوں میں ٹکراؤ ہے۔",
-    errInvalidTuhrHabit: "عادتِ طہر کم از کم 15 دن مکمل عدد ہونی چاہیے۔",
+    errPurityMismatch: "دستی پاکی کے دن پچھلی بند تاریخ سے حساب شدہ فرق کے برابر نہیں ہیں۔ براہ کرم درست کریں۔",
+    errInvalidTuhrHabit: "عادتِ طہر 15 سے 365 دن کے درمیان مکمل عدد ہونی چاہیے۔",
+    errInvalidIsqaatHaizHabit: "اسقاط (اعضا ظاہر نہیں) میں حیض کی پچھلی عادت 3 سے 10 دن کے درمیان ہونی چاہیے۔",
+    errInvalidIsqaatNifasHabit: "اسقاط (اعضا ظاہر تھے) میں نفاس کی پچھلی عادت 1 سے 40 دن کے درمیان ہونی چاہیے۔",
     errInvalidQazaOverride: "رمضان کے دن 0 اور حساب شدہ حیض/نفاس دنوں کے درمیان مکمل عدد ہونے چاہئیں۔",
     isqaatReady: "آپ کا اسقاط کیلکولیٹر کا نتیجہ تیار ہے۔",
     confirmClearHistory: "کیا آپ واقعی تمام پچھلا ریکارڈ صاف کرنا چاہتی ہیں؟",
@@ -258,27 +269,27 @@ window.URDU = {
     sampleText: "6 oct ko delivery hui 27 din khoon aaya phir band ho gaya phir 16 nov ko 2 din phir se spotting hui phir ruk gaya aur phir 2 se 4 december phir se khoon aaya phir ruk gaya phir 10 december ko phir se aaya"
   },
   pin: {
-    title: "مقامی پرائیویسی پن لاک (4 ہندسے)",
-    desc: "یہ صرف مقامی اسکرین لاک ہے (سرور یا مکمل ڈیوائس انکرپشن نہیں)۔ براؤزر اسٹوریج میں صرف رینڈم سالٹ اور SHA-256 ہیش محفوظ ہوتا ہے۔",
+    title: "مقامی پرائیویسی پن لاک (4 تا 6 ہندسے)",
+    desc: "یہ صرف مقامی اسکرین لاک ہے (سرور یا مکمل ڈیوائس انکرپشن نہیں)۔ براؤزر اسٹوریج میں ریکارڈ انکرپٹ نہیں ہوتے۔ صرف رینڈم سالٹ اور SHA-256 ہیش محفوظ ہوتا ہے۔",
     unsupported: "آپ کا براؤزر crypto.subtle کو سپورٹ نہیں کرتا، اس لیے پن لاک دستیاب نہیں ہے۔",
     statusEnabled: "پن لاک اس وقت آن ہے۔",
     statusDisabled: "پن لاک اس وقت آف ہے۔",
-    currentPin: "موجودہ پن (4 ہندسے)",
-    newPin: "نیا پن (4 ہندسے)",
+    currentPin: "موجودہ پن (4 تا 6 ہندسے)",
+    newPin: "نیا پن (4 تا 6 ہندسے)",
     confirmPin: "نیا پن دوبارہ لکھیں",
     setBtn: "پن سیٹ کریں",
     changeBtn: "پن تبدیل کریں",
     disableBtn: "پن بند کریں",
     lockTitle: "ایپ لاک ہے",
-    lockSubtitle: "آگے بڑھنے کے لیے اپنا 4 ہندسوں کا پن درج کریں۔",
+    lockSubtitle: "آگے بڑھنے کے لیے اپنا 4 تا 6 ہندسوں کا پن درج کریں۔",
     unlockBtn: "کھولیں",
-    unlockAria: "4 ہندسوں کا پن درج کریں",
+    unlockAria: "4 تا 6 ہندسوں کا پن درج کریں",
     forgotBtn: "پن بھول گئیں؟ تمام مقامی ڈیٹا مٹائیں",
-    errInvalidPin: "پن صرف 4 ہندسوں (0-9) کا ہونا چاہیے۔",
+    errInvalidPin: "پن 4 سے 6 ہندسوں (0-9) کا ہونا چاہیے۔",
     errMismatch: "دونوں نئے پن آپس میں نہیں ملتے۔",
     errWrongPin: "غلط پن۔ دوبارہ کوشش کریں۔",
     errWrongCurrent: "موجودہ پن غلط ہے۔",
-    errLockout: "5 غلط کوششوں کے بعد عارضی لاک لگ گیا ہے۔ انتظار کریں (سیکنڈ):",
+    errLockout: "زیادہ غلط کوششوں کے بعد عارضی لاک لگ گیا ہے۔ انتظار کریں (سیکنڈ):",
     toastSet: "4 ہندسوں کا پن لاک لگا دیا گیا ہے۔",
     toastChanged: "پن کامیابی سے تبدیل ہو گیا ہے۔",
     toastDisabled: "پن لاک بند کر دیا گیا ہے۔",
@@ -300,5 +311,9 @@ window.URDU = {
     errTooLarge: "فائل 2 MB سے بڑی ہے۔ براہ کرم چھوٹی بیک اپ JSON فائل منتخب کریں۔",
     errInvalidJson: "بیک اپ فائل خراب یا غلط JSON ہے۔ موجودہ ڈیٹا تبدیل نہیں کیا گیا۔",
     confirmReplace: "کیا آپ واقعی موجودہ تمام ڈیٹا ہٹا کر بیک اپ سے تبدیل کرنا چاہتی ہیں؟"
+  },
+  swUpdate: {
+    bannerText: "نیا اپ ڈیٹ دستیاب ہے — نئے ورژن کے لیے ری لوڈ کریں۔",
+    reloadBtn: "ری لوڈ کریں"
   }
 };
