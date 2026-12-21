@@ -1,12 +1,12 @@
-# Hanafi Taharah Guide — User Manual (Roman Urdu)
+# TuhrTrack — User Manual (Roman Urdu)
 
-Yeh rehnumai (User Manual) **Hanafi Taharah Guide** ko aasani se istemal karne ke liye tayyar ki gayi hai. Tamam features **100% offline** kaam karte hain.
+Yeh rehnumai (User Manual) **TuhrTrack** (Hanafi Fiqh guide) ko aasani se istemal karne ke liye tayyar ki gayi hai. Tamam features **100% offline** kaam karte hain.
 
 ---
 
 ## 1. Application Kaise Kholein Aur Install Karein?
 - **Browser mein:** `index.html` kholein ya live link `https://sajjadirfan.github.io/masaile-khawateen/` par jayein.
-- **Mobile par install:** Chrome mein 3 dots (⋮) → **Install app / Add to Home screen**. Home screen par **Taharah** ka icon aa jayega.
+- **Mobile par install:** Chrome mein 3 dots (⋮) → **Install app / Add to Home screen**. Home screen par **TuhrTrack** ka icon aa jayega aur upar ka Chrome bar nazar nahi aayega.
 - **Update Banner:** Jab naya version aata hai to upar **Update available — Reload** banner dikhta hai; aapke form ka data bina khoye aap apni marzi se reload kar sakti hain.
 
 ---
