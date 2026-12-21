@@ -1,4 +1,4 @@
-# Hanafi Taharah Guide
+# TuhrTrack
 
 Offline-first Hanafi Fiqh Progressive Web App (PWA) for calculating **Haiz**, **Nifas**, **Isqaat (Miscarriage)**, and **Istihaza** rulings in **Roman Urdu**, **English**, and **Urdu (RTL)**.
 
@@ -20,7 +20,8 @@ Offline-first Hanafi Fiqh Progressive Web App (PWA) for calculating **Haiz**, **
 - **3 Languages (100% Key Parity):** Roman Urdu (LTR), English (LTR), and Urdu (RTL, `Noto Nastaliq Urdu` cached offline after first visit with graceful local fallbacks).
 - **Local Privacy PIN Lock (4–6 digits):** Random salt + SHA-256 hash via `crypto.subtle`, persistent progressive lockout across reloads (`30s / 2m / 5m`), and double-confirmed *Forgot PIN? Erase All Local Data* reset.
 - **Local JSON Backup (Export / Import):** Exports `hanafi-calc-backup-YYYY-MM-DD.json` (excluding PIN hash/salt). Import enforces `<= 2 MB`, validates JSON schema/ISO dates, and supports **Merge** (with unique ID regeneration) or **Replace**.
-- **Offline PWA & Safe Updates:** Network-First same-origin Service Worker (`taharah-guide-v2`), persistent font cache (`taharah-fonts-v1`), and non-intrusive *Update available — Reload* banner.
+- **Offline PWA & Safe Updates:** Network-First same-origin Service Worker (`tuhrtrack-v1`), persistent font cache (`taharah-fonts-v1`), and non-intrusive *Update available — Reload* banner.
+- **Hidden Browser Bar:** Configured with `display: "standalone"` and `display_override: ["standalone", "fullscreen"]` so the Chrome address bar is hidden when installed as a PWA.
 
 ---
 
