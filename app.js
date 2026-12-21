@@ -6,11 +6,9 @@
   const STORAGE_SETTINGS = "hanafi_calc_settings_v1";
   const STORAGE_LAST_RESULT = "hanafi_calc_last_result_v1";
   const STORAGE_PIN = "hanafi_calc_pin_v1";
+  const STORAGE_PIN_LOCKOUT = "hanafi_calc_pin_lockout_v1";
   const MAX_BACKUP_BYTES = 2 * 1024 * 1024;
-  const PIN_LOCKOUT_SECONDS = 30;
 
-  let pinWrongTries = 0;
-  let pinLockUntil = 0;
   let pendingBackupData = null;
 
   let settings = loadSettings();
@@ -163,6 +161,8 @@
   function bindStaticText() {
     document.getElementById("app-title").textContent = T.app.title;
     document.getElementById("app-subtitle").textContent = T.app.subtitle;
+    document.getElementById("sw-update-text").textContent = T.swUpdate.bannerText;
+    document.getElementById("btn-sw-reload").textContent = T.swUpdate.reloadBtn;
 
     // Nav
     document.getElementById("nav-home").textContent = T.nav.home;
@@ -207,6 +207,7 @@
     document.getElementById("lbl-haiz-prev-start").textContent = T.form.prevHaizStart;
     document.getElementById("lbl-haiz-prev-end").textContent = T.form.prevHaizEnd;
     document.getElementById("lbl-haiz-tuhr-habit").textContent = T.form.tuhrHabit;
+    document.getElementById("haiz-maroofah-note").textContent = T.form.maRoofahNote;
     document.getElementById("lbl-haiz-ramadan").textContent = T.form.ramadanToggle;
     document.getElementById("lbl-haiz-qaza-override").textContent = T.form.ramadanOverrideLabel;
     document.getElementById("haiz-qaza-override").placeholder = T.form.ramadanOverridePlaceholder;
@@ -375,8 +376,6 @@
     document.getElementById("lbl-pin-current").textContent = T.pin.currentPin;
     document.getElementById("lbl-pin-new").textContent = T.pin.newPin;
     document.getElementById("lbl-pin-confirm").textContent = T.pin.confirmPin;
-    document.getElementById("btn-pin-set").textContent = T.pin.setBtn;
-    document.getElementById("btn-pin-change").textContent = T.pin.changeBtn;
     document.getElementById("btn-pin-disable").textContent = T.pin.disableBtn;
     syncPinSettingsUI();
 
@@ -444,7 +443,7 @@
       `${T.share.typeLabel}: ${typeLabel}`,
       `${T.share.startLabel}: ${startPart}` + (startHijri ? ` (${T.share.hijriApprox}: ${startHijri})` : ""),
       `${T.share.endLabel}: ${endPart}` + (endHijri ? ` (${T.share.hijriApprox}: ${endHijri})` : ""),
-      `${T.share.totalLabel}: ${res.totalDays}` + (res.elapsedHours !== null && res.elapsedHours !== undefined ? ` / ${res.elapsedHours}h` : "")
+      `${T.share.totalLabel}: ${res.totalDays}` + (res.durationText ? ` (${res.durationText})` : res.elapsedHours !== null && res.elapsedHours !== undefined ? ` / ${res.elapsedHours}h` : "")
     ];
 
     if (res.isqaatLimbStatus) {
@@ -522,10 +521,11 @@
 
     let hoursBox = "";
     if (res.elapsedHours !== null && res.elapsedHours !== undefined) {
+      const displayDur = res.durationText || `${res.elapsedHours}h`;
       hoursBox = `
         <div class="stat-box">
           <div class="stat-label">${escapeHtml(T.result.exactHours)}</div>
-          <div class="stat-value ltr-num">${escapeHtml(res.elapsedHours)}</div>
+          <div class="stat-value ltr-num">${escapeHtml(displayDur)}</div>
         </div>
       `;
     }
@@ -613,7 +613,7 @@
     if (!res) return false;
     const items = loadHistory();
     items.unshift({
-      id: Date.now(),
+      id: generateUniqueId(),
       type: res.type,
       isqaatLimbStatus: res.isqaatLimbStatus || "",
       startISO: res.startISO,
@@ -621,6 +621,7 @@
       startTime: res.startTime || "",
       endTime: res.endTime || "",
       elapsedHours: res.elapsedHours !== undefined ? res.elapsedHours : null,
+      durationText: res.durationText || "",
       startFormatted: res.startFormatted,
       endFormatted: res.endFormatted,
       totalDays: res.totalDays,
@@ -631,7 +632,8 @@
       isRamadan: Boolean(res.isRamadan),
       qazaRoza: res.qazaRoza !== undefined ? res.qazaRoza : null,
       statusText: res.statusText,
-      notes: res.notes || ""
+      notes: res.notes || "",
+      rawInputs: res.rawInputs || null
     });
     const ok = saveHistory(items);
     if (ok && !silent) {
@@ -828,6 +830,27 @@
     detailEl.classList.remove("hidden");
   }
 
+  function generateUniqueId() {
+    if (window.crypto && typeof window.crypto.randomUUID === "function") {
+      return window.crypto.randomUUID();
+    }
+    return `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+  }
+
+  function localizeEntry(item) {
+    if (!item || !item.rawInputs) return item;
+    const inp = Object.assign({}, item.rawInputs, {
+      lang: settings.language,
+      hijriOffset: settings.hijriOffset
+    });
+    let recomputed = null;
+    if (item.type === "haiz") recomputed = F.calculateHaiz(inp);
+    else if (item.type === "nifas") recomputed = F.calculateNifas(inp);
+    else if (item.type === "isqaat") recomputed = F.calculateIsqaat(inp);
+    if (!recomputed || recomputed.error) return item;
+    return Object.assign({}, item, recomputed, { id: item.id });
+  }
+
   function renderHistory() {
     const list = document.getElementById("history-list");
     const items = loadHistory();
@@ -836,11 +859,12 @@
       return;
     }
     list.innerHTML = items
-      .map((item) => {
+      .map((raw) => {
+        const item = localizeEntry(raw);
         const typeLabel = getTypeLabel(item.type);
         const startTimePart = item.startTime ? ` ${item.startTime}` : "";
         const endTimePart = item.endTime ? ` ${item.endTime}` : "";
-        const hoursPart = item.elapsedHours !== null && item.elapsedHours !== undefined ? ` / ${item.elapsedHours}h` : "";
+        const durPart = item.durationText ? ` (${item.durationText})` : item.elapsedHours !== null && item.elapsedHours !== undefined ? ` / ${item.elapsedHours}h` : "";
         const qazaPart = item.isRamadan
           ? `<div>${escapeHtml(T.result.qazaRozaLabel)}: <span class="ltr-num">${escapeHtml(item.isComplexCase || item.qazaRoza === null ? T.result.qazaRozaComplex : item.qazaRoza)}</span></div>`
           : "";
@@ -849,7 +873,7 @@
       <div class="history-item">
         <strong>${escapeHtml(typeLabel)}</strong>
         <div>${escapeHtml(T.history.dateRange)}: <span class="ltr-num">${escapeHtml(item.startFormatted + startTimePart)} — ${escapeHtml(item.endFormatted + endTimePart)}</span></div>
-        <div>${escapeHtml(T.history.daysSummary)}: ${escapeHtml(item.statusText)} (${escapeHtml(T.result.totalDays)}: <span class="ltr-num">${escapeHtml(item.totalDays + hoursPart)}</span>)</div>
+        <div>${escapeHtml(T.history.daysSummary)}: ${escapeHtml(item.statusText)} (${escapeHtml(T.result.totalDays)}: <span class="ltr-num">${escapeHtml(item.totalDays + durPart)}</span>)</div>
         ${qazaPart}
         ${notesPart}
       </div>
@@ -884,10 +908,11 @@
       .join("");
     list.querySelectorAll("[data-bm-del]").forEach((btn) => {
       btn.addEventListener("click", () => {
-        const id = Number(btn.getAttribute("data-bm-del"));
-        const next = items.filter((x) => x.id !== id);
+        const id = String(btn.getAttribute("data-bm-del"));
+        const next = items.filter((x) => String(x.id) !== id);
         saveBookmarks(next);
         renderBookmarks();
+        renderCalendar();
       });
     });
   }
@@ -920,19 +945,46 @@
   function syncIsqaatBounds() {
     const limb = document.getElementById("isqaat-limb").value;
     const habitInput = document.getElementById("isqaat-habit");
+    const habitLabel = document.getElementById("lbl-isqaat-habit");
+    const habitNote = document.getElementById("isqaat-habit-note");
+    const firstTimeCb = document.getElementById("isqaat-first-time");
     const qazaInput = document.getElementById("isqaat-qaza-override");
+
     if (limb === "unformed") {
       habitInput.min = "3";
       habitInput.max = "10";
+      habitInput.placeholder = T.isqaatForm.habitPlaceholderUnformed;
+      habitLabel.textContent = T.isqaatForm.habitLabelUnformed;
+      habitInput.disabled = firstTimeCb.checked;
+      habitNote.classList.add("hidden");
       qazaInput.max = "10";
+    } else if (limb === "unsure") {
+      habitInput.value = "";
+      habitInput.disabled = true;
+      habitLabel.textContent = T.isqaatForm.habitLabelUnsure;
+      habitNote.textContent = T.isqaatForm.habitUnsureNote;
+      habitNote.classList.remove("hidden");
+      qazaInput.max = "40";
     } else {
       habitInput.min = "1";
       habitInput.max = "40";
+      habitInput.placeholder = T.isqaatForm.habitPlaceholderFormed;
+      habitLabel.textContent = limb === "formed" ? T.isqaatForm.habitLabelFormed : T.isqaatForm.habitLabel;
+      habitInput.disabled = firstTimeCb.checked;
+      habitNote.classList.add("hidden");
       qazaInput.max = "40";
     }
   }
 
   function setupEvents() {
+    document.getElementById("btn-sw-reload").addEventListener("click", () => {
+      if (typeof window.__triggerSwReload === "function") {
+        window.__triggerSwReload();
+      } else {
+        window.location.reload();
+      }
+    });
+
     document.getElementById("mobile-menu-btn").addEventListener("click", () => {
       const open = document.getElementById("sidebar-nav").classList.toggle("open");
       document.getElementById("mobile-menu-btn").setAttribute("aria-expanded", String(open));
@@ -1194,9 +1246,19 @@
       saveSettings();
       applySettings();
       bindStaticText();
-      if (lastHaizResult) renderResult("haiz", lastHaizResult, lastHaizSaved);
-      if (lastNifasResult) renderResult("nifas", lastNifasResult, lastNifasSaved);
-      if (lastIsqaatResult) renderResult("isqaat", lastIsqaatResult, lastIsqaatSaved);
+      syncIsqaatBounds();
+      if (lastHaizResult) {
+        lastHaizResult = localizeEntry(lastHaizResult);
+        renderResult("haiz", lastHaizResult, lastHaizSaved);
+      }
+      if (lastNifasResult) {
+        lastNifasResult = localizeEntry(lastNifasResult);
+        renderResult("nifas", lastNifasResult, lastNifasSaved);
+      }
+      if (lastIsqaatResult) {
+        lastIsqaatResult = localizeEntry(lastIsqaatResult);
+        renderResult("isqaat", lastIsqaatResult, lastIsqaatSaved);
+      }
       renderCalendar();
       renderHistory();
       renderBookmarks();
@@ -1218,7 +1280,7 @@
       }
       const items = loadBookmarks();
       items.unshift({
-        id: Date.now(),
+        id: generateUniqueId(),
         dateISO: F.formatISO(d),
         dateFormatted: F.formatDDMMYYYY(d),
         hijri: F.formatHijri(d, settings.language, settings.hijriOffset),
@@ -1336,8 +1398,28 @@
     return bytesToHex(arr);
   }
 
+  function loadLockoutState() {
+    const raw = safeGetJSON(STORAGE_PIN_LOCKOUT, null);
+    if (!raw || typeof raw !== "object") return { failedAttempts: 0, lockedUntil: 0 };
+    return {
+      failedAttempts: typeof raw.failedAttempts === "number" ? raw.failedAttempts : 0,
+      lockedUntil: typeof raw.lockedUntil === "number" ? raw.lockedUntil : 0
+    };
+  }
+
+  function saveLockoutState(state) {
+    safeSetJSON(STORAGE_PIN_LOCKOUT, state);
+  }
+
+  function getCooldownSeconds(attempts) {
+    if (attempts >= 10) return 300;
+    if (attempts >= 8) return 120;
+    if (attempts >= 5) return 30;
+    return 0;
+  }
+
   function isValidPinFormat(pin) {
-    return typeof pin === "string" && /^\d{4}$/.test(pin);
+    return typeof pin === "string" && /^\d{4,6}$/.test(pin);
   }
 
   function syncPinSettingsUI() {
@@ -1349,8 +1431,7 @@
     document.getElementById("pin-settings-form").classList.toggle("hidden", !supported);
     document.getElementById("pin-status-text").textContent = enabled ? T.pin.statusEnabled : T.pin.statusDisabled;
     document.getElementById("pin-current-wrap").classList.toggle("hidden", !enabled);
-    document.getElementById("btn-pin-set").classList.toggle("hidden", enabled);
-    document.getElementById("btn-pin-change").classList.toggle("hidden", !enabled);
+    document.getElementById("btn-pin-submit").textContent = enabled ? T.pin.changeBtn : T.pin.setBtn;
     document.getElementById("btn-pin-disable").classList.toggle("hidden", !enabled);
   }
 
@@ -1429,9 +1510,10 @@
     e.preventDefault();
     const errBox = document.getElementById("pin-unlock-error");
     errBox.classList.add("hidden");
+    const lockState = loadLockoutState();
     const now = Date.now();
-    if (pinLockUntil > now) {
-      const secs = Math.ceil((pinLockUntil - now) / 1000);
+    if (lockState.lockedUntil > now) {
+      const secs = Math.ceil((lockState.lockedUntil - now) / 1000);
       errBox.textContent = `${T.pin.errLockout} ${secs}s`;
       errBox.classList.remove("hidden");
       return;
@@ -1439,6 +1521,7 @@
     const rec = loadPinRecord();
     if (!rec) {
       document.getElementById("pin-lock-overlay").classList.add("hidden");
+      document.documentElement.classList.remove("pin-locked");
       return;
     }
     const entered = document.getElementById("pin-unlock-input").value.trim();
@@ -1449,18 +1532,18 @@
     }
     const hashed = await hashPin(entered, rec.salt);
     if (hashed === rec.hash) {
-      pinWrongTries = 0;
-      pinLockUntil = 0;
+      saveLockoutState({ failedAttempts: 0, lockedUntil: 0 });
       document.getElementById("pin-unlock-input").value = "";
       document.getElementById("pin-lock-overlay").classList.add("hidden");
       document.documentElement.classList.remove("pin-locked");
     } else {
-      pinWrongTries += 1;
-      if (pinWrongTries >= 5) {
-        pinLockUntil = Date.now() + PIN_LOCKOUT_SECONDS * 1000;
-        pinWrongTries = 0;
-        errBox.textContent = `${T.pin.errLockout} ${PIN_LOCKOUT_SECONDS}s`;
+      const nextAttempts = lockState.failedAttempts + 1;
+      const cooldown = getCooldownSeconds(nextAttempts);
+      if (cooldown > 0) {
+        saveLockoutState({ failedAttempts: nextAttempts, lockedUntil: Date.now() + cooldown * 1000 });
+        errBox.textContent = `${T.pin.errLockout} ${cooldown}s`;
       } else {
+        saveLockoutState({ failedAttempts: nextAttempts, lockedUntil: 0 });
         errBox.textContent = T.pin.errWrongPin;
       }
       errBox.classList.remove("hidden");
@@ -1472,6 +1555,7 @@
     if (!window.confirm(T.pin.confirmErase2)) return;
     try {
       localStorage.removeItem(STORAGE_PIN);
+      localStorage.removeItem(STORAGE_PIN_LOCKOUT);
       localStorage.removeItem(STORAGE_HISTORY);
       localStorage.removeItem(STORAGE_BOOKMARKS);
       localStorage.removeItem(STORAGE_SETTINGS);
@@ -1539,7 +1623,7 @@
       if (h.startISO && !F.parseISODate(h.startISO)) return null;
       if (h.endISO && !F.parseISODate(h.endISO)) return null;
       cleanHistory.push({
-        id: typeof h.id === "number" ? h.id : Date.now() + cleanHistory.length,
+        id: typeof h.id === "number" || typeof h.id === "string" ? h.id : generateUniqueId(),
         type: h.type === "nifas" || h.type === "isqaat" ? h.type : "haiz",
         isqaatLimbStatus: typeof h.isqaatLimbStatus === "string" ? h.isqaatLimbStatus : "",
         startISO: typeof h.startISO === "string" ? h.startISO : "",
@@ -1547,6 +1631,7 @@
         startTime: typeof h.startTime === "string" ? h.startTime : "",
         endTime: typeof h.endTime === "string" ? h.endTime : "",
         elapsedHours: typeof h.elapsedHours === "number" ? h.elapsedHours : null,
+        durationText: typeof h.durationText === "string" ? h.durationText : "",
         startFormatted: typeof h.startFormatted === "string" ? h.startFormatted : "",
         endFormatted: typeof h.endFormatted === "string" ? h.endFormatted : "",
         totalDays: typeof h.totalDays === "number" ? h.totalDays : 0,
@@ -1557,7 +1642,8 @@
         isRamadan: Boolean(h.isRamadan),
         qazaRoza: typeof h.qazaRoza === "number" ? h.qazaRoza : null,
         statusText: typeof h.statusText === "string" ? h.statusText : "",
-        notes: typeof h.notes === "string" ? h.notes : ""
+        notes: typeof h.notes === "string" ? h.notes : "",
+        rawInputs: h.rawInputs && typeof h.rawInputs === "object" ? h.rawInputs : null
       });
     }
 
@@ -1566,7 +1652,7 @@
       if (!b || typeof b !== "object" || typeof b.note !== "string") return null;
       if (b.dateISO && !F.parseISODate(b.dateISO)) return null;
       cleanBookmarks.push({
-        id: typeof b.id === "number" ? b.id : Date.now() + cleanBookmarks.length,
+        id: typeof b.id === "number" || typeof b.id === "string" ? b.id : generateUniqueId(),
         dateISO: typeof b.dateISO === "string" ? b.dateISO : "",
         dateFormatted: typeof b.dateFormatted === "string" ? b.dateFormatted : "",
         hijri: typeof b.hijri === "string" ? b.hijri : "",
@@ -1639,13 +1725,12 @@
       saveHistory(pendingBackupData.history);
       saveBookmarks(pendingBackupData.bookmarks);
       if (pendingBackupData.settings) {
+        const s = pendingBackupData.settings;
         settings = {
-          showHijri: Boolean(pendingBackupData.settings.showHijri),
-          hijriOffset: normalizeHijriOffset(pendingBackupData.settings.hijriOffset),
-          fontSize: pendingBackupData.settings.fontSize === "large" ? "large" : "normal",
-          language: pendingBackupData.settings.language === "en" || pendingBackupData.settings.language === "ur"
-            ? pendingBackupData.settings.language
-            : "roman-urdu"
+          showHijri: typeof s.showHijri === "boolean" ? s.showHijri : (settings.showHijri !== undefined ? settings.showHijri : true),
+          hijriOffset: s.hijriOffset !== undefined ? normalizeHijriOffset(s.hijriOffset) : normalizeHijriOffset(settings.hijriOffset),
+          fontSize: s.fontSize === "large" || s.fontSize === "normal" ? s.fontSize : settings.fontSize,
+          language: s.language === "en" || s.language === "ur" || s.language === "roman-urdu" ? s.language : settings.language
         };
         saveSettings();
       }
@@ -1654,25 +1739,35 @@
         lastCalendarResult = loadLastResult();
       }
     } else {
-      // Merge with deduplication
+      // Merge with deduplication and guaranteed-unique IDs (Bug 14)
       const curH = loadHistory();
+      const usedHIds = new Set(curH.map((x) => String(x.id)));
       const hSeen = new Set(curH.map((x) => `${x.type}|${x.startISO || x.startFormatted}|${x.endISO || x.endFormatted}|${x.statusText}`));
       pendingBackupData.history.forEach((item) => {
         const key = `${item.type}|${item.startISO || item.startFormatted}|${item.endISO || item.endFormatted}|${item.statusText}`;
         if (!hSeen.has(key)) {
           hSeen.add(key);
-          curH.push(item);
+          const safeId = item.id !== undefined && item.id !== null && !usedHIds.has(String(item.id))
+            ? item.id
+            : generateUniqueId();
+          usedHIds.add(String(safeId));
+          curH.push(Object.assign({}, item, { id: safeId }));
         }
       });
       saveHistory(curH);
 
       const curB = loadBookmarks();
+      const usedBIds = new Set(curB.map((x) => String(x.id)));
       const bSeen = new Set(curB.map((x) => `${x.dateISO || x.dateFormatted}|${x.note}`));
       pendingBackupData.bookmarks.forEach((bm) => {
         const key = `${bm.dateISO || bm.dateFormatted}|${bm.note}`;
         if (!bSeen.has(key)) {
           bSeen.add(key);
-          curB.push(bm);
+          const safeId = bm.id !== undefined && bm.id !== null && !usedBIds.has(String(bm.id))
+            ? bm.id
+            : generateUniqueId();
+          usedBIds.add(String(safeId));
+          curB.push(Object.assign({}, bm, { id: safeId }));
         }
       });
       saveBookmarks(curB);
