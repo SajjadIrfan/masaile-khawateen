@@ -3,25 +3,34 @@
 
 window.AskAIAnalyzer = (function () {
   const F = window.FiqhCalculator;
+  const MS_PER_DAY = 24 * 60 * 60 * 1000;
+
   const MONTHS = {
-    jan: 0, january: 0,
-    feb: 1, february: 1,
-    mar: 2, march: 2,
-    apr: 3, april: 3,
-    may: 4,
-    jun: 5, june: 5,
-    jul: 6, july: 6,
-    aug: 7, august: 7,
-    sep: 8, sept: 8, september: 8,
-    oct: 9, october: 9,
-    nov: 10, november: 10,
-    dec: 11, december: 11
+    jan: 0, january: 0, "جنوری": 0,
+    feb: 1, february: 1, "فروری": 1,
+    mar: 2, march: 2, "مارچ": 2,
+    apr: 3, april: 3, "اپریل": 3,
+    may: 4, "مئی": 4,
+    jun: 5, june: 5, "جون": 5,
+    jul: 6, july: 6, "جولائی": 6,
+    aug: 7, august: 7, "اگست": 7,
+    sep: 8, sept: 8, september: 8, "ستمبر": 8, "ستمب": 8,
+    oct: 9, october: 9, "اکتوبر": 9, "اکتوب": 9,
+    nov: 10, november: 10, "نومبر": 10,
+    dec: 11, december: 11, "دسمبر": 11
   };
 
   function getDict(lang) {
     if (lang === "en" && window.ENGLISH) return window.ENGLISH;
     if (lang === "ur" && window.URDU) return window.URDU;
     return window.ROMAN_URDU;
+  }
+
+  // Bug 5: normalize Urdu/Persian (۰-۹) and Eastern Arabic (٠-٩) digits to ASCII 0-9
+  function normalizeDigits(str) {
+    return String(str)
+      .replace(/[\u06F0-\u06F9]/g, (ch) => String(ch.charCodeAt(0) - 0x06F0))
+      .replace(/[\u0660-\u0669]/g, (ch) => String(ch.charCodeAt(0) - 0x0660));
   }
 
   function makeValidDate(day, monthIdx, year) {
@@ -34,26 +43,76 @@ window.AskAIAnalyzer = (function () {
   function diffDays(d1, d2) {
     const u1 = Date.UTC(d1.getFullYear(), d1.getMonth(), d1.getDate());
     const u2 = Date.UTC(d2.getFullYear(), d2.getMonth(), d2.getDate());
-    return Math.floor((u2 - u1) / (24 * 60 * 60 * 1000));
+    return Math.floor((u2 - u1) / MS_PER_DAY);
   }
 
-  function extractEpisodes(text) {
-    const lower = text.toLowerCase();
-    let currentYear = new Date().getFullYear();
+  // Bug 11: if an implicit-year date lands >30 days in the future, move to previous year
+  function resolveImplicitYear(day, monIdx, refDate, baseYear) {
+    const candidate = makeValidDate(day, monIdx, baseYear);
+    if (!candidate) return null;
+    const aheadDays = diffDays(refDate, candidate);
+    if (aheadDays > 30) {
+      return makeValidDate(day, monIdx, baseYear - 1);
+    }
+    return candidate;
+  }
+
+  function getClauseBounds(text, matchStart, matchEnd, prevEnd, nextStart) {
+    const leftHard = Math.max(prevEnd, 0);
+    const rightHard = Math.min(nextStart, text.length);
+
+    let leftText = text.slice(leftHard, matchStart);
+    const leftBreak = leftText.search(/[.,;۔\n][^.,;۔\n]*$/);
+    if (leftBreak !== -1) {
+      leftText = leftText.slice(leftBreak + 1);
+    }
+    // Stop at clause connector before date so prior episode's "delivery" doesn't bleed
+    const leftConn = leftText.match(/(?:^|\s)(phir|then|پھر)\s+/gi);
+    if (leftConn) {
+      const lastConn = leftConn[leftConn.length - 1];
+      const idx = leftText.lastIndexOf(lastConn);
+      if (idx !== -1) leftText = leftText.slice(idx + lastConn.length);
+    }
+
+    let rightText = text.slice(matchEnd, rightHard);
+    const rightBreak = rightText.search(/[.,;۔\n]/);
+    if (rightBreak !== -1) {
+      rightText = rightText.slice(0, rightBreak);
+    }
+    const rightConn = rightText.search(/\s+(phir|then|پھر)\s+/i);
+    if (rightConn !== -1) {
+      rightText = rightText.slice(0, rightConn);
+    }
+
+    return { leftText, rightText, fullClause: `${leftText} ${rightText}` };
+  }
+
+  function extractEpisodes(rawText, referenceDate) {
+    const normalized = normalizeDigits(rawText);
+    const lower = normalized.toLowerCase();
+    const refDate = referenceDate instanceof Date && !isNaN(referenceDate.getTime()) ? referenceDate : new Date();
+    const baseYear = refDate.getFullYear();
+
     let lastMonth = -1;
-    const episodes = [];
+    let lastYear = baseYear;
     let reverseRangeError = false;
 
-    const monthNames = Object.keys(MONTHS).join("|");
-    // Supports:
-    // 1) Cross-month: "28 nov se 3 dec"
-    // 2) Same-month: "2 se 4 december"
-    // 3) Single numeric: "06-10-2026" or "06/10/2026"
-    // 4) Single named: "6 oct"
+    const monthNames = Object.keys(MONTHS)
+      .sort((a, b) => b.length - a.length)
+      .join("|");
+    const rangeConn = `(?:se|to|ta|سے|تک|تا|[-–])`;
+
+    // Bug 4: Numeric date ranges FIRST, then cross-month named, same-month named, single numeric, single named
     const tokenRegex = new RegExp(
-      `(\\d{1,2})\\s+(${monthNames})\\s*(?:se|to|-)\\s*(\\d{1,2})\\s+(${monthNames})` +
-      `|(\\d{1,2})\\s*(?:se|to|-)\\s*(\\d{1,2})\\s+(${monthNames})` +
+      // 1) Numeric range: "01-11-2026 se 06-11-2026" or "01/11/2026 سے 06/11/2026"
+      `(\\d{1,2})[-/](\\d{1,2})[-/](\\d{4})\\s*${rangeConn}\\s*(\\d{1,2})[-/](\\d{1,2})[-/](\\d{4})` +
+      // 2) Cross-month named range: "28 nov se 3 dec" or "28 نومبر سے 3 دسمبر"
+      `|(\\d{1,2})\\s+(${monthNames})\\s*${rangeConn}\\s*(\\d{1,2})\\s+(${monthNames})` +
+      // 3) Same-month named range: "2 se 4 december" or "2 سے 4 دسمبر"
+      `|(\\d{1,2})\\s*${rangeConn}\\s*(\\d{1,2})\\s+(${monthNames})` +
+      // 4) Single numeric date: "06-10-2026"
       `|(\\d{1,2})[-/](\\d{1,2})[-/](\\d{4})` +
+      // 5) Single named date: "6 oct" or "1 نومبر"
       `|(\\d{1,2})\\s+(${monthNames})`,
       "gi"
     );
@@ -61,69 +120,106 @@ window.AskAIAnalyzer = (function () {
     const matches = [];
     let m;
     while ((m = tokenRegex.exec(lower)) !== null) {
-      if (m[1] && m[2] && m[3] && m[4]) {
-        const d1 = parseInt(m[1], 10);
-        const mon1 = MONTHS[m[2].toLowerCase()];
-        const d2 = parseInt(m[3], 10);
-        const mon2 = MONTHS[m[4].toLowerCase()];
-        if (lastMonth !== -1 && mon1 < lastMonth) currentYear += 1;
-        const start = makeValidDate(d1, mon1, currentYear);
-        const endYear = mon2 < mon1 ? currentYear + 1 : currentYear;
-        const end = makeValidDate(d2, mon2, endYear);
+      const mStart = m.index;
+      const mEnd = tokenRegex.lastIndex;
+      const preText = lower.slice(Math.max(0, mStart - 25), mStart);
+      const hasBeforeWord = /(pehle|before|پہلے)\s*/i.test(preText);
+
+      if (m[1] && m[2] && m[3] && m[4] && m[5] && m[6]) {
+        // Numeric range
+        const start = makeValidDate(parseInt(m[1], 10), parseInt(m[2], 10) - 1, parseInt(m[3], 10));
+        const end = makeValidDate(parseInt(m[4], 10), parseInt(m[5], 10) - 1, parseInt(m[6], 10));
         if (!start || !end) continue;
         if (end < start) { reverseRangeError = true; continue; }
-        lastMonth = mon2;
-        currentYear = endYear;
-        matches.push({ index: m.index, start, end, days: diffDays(start, end) + 1 });
-      } else if (m[5] && m[6] && m[7]) {
-        const d1 = parseInt(m[5], 10);
-        const d2 = parseInt(m[6], 10);
-        const mon = MONTHS[m[7].toLowerCase()];
-        if (lastMonth !== -1 && mon < lastMonth) currentYear += 1;
-        const start = makeValidDate(d1, mon, currentYear);
-        const end = makeValidDate(d2, mon, currentYear);
-        if (!start || !end) continue;
-        if (end < start) { reverseRangeError = true; continue; }
-        lastMonth = mon;
-        matches.push({ index: m.index, start, end, days: diffDays(start, end) + 1 });
-      } else if (m[8] && m[9] && m[10]) {
-        const d1 = parseInt(m[8], 10);
-        const mon = parseInt(m[9], 10) - 1;
-        const yr = parseInt(m[10], 10);
-        const start = makeValidDate(d1, mon, yr);
+        lastMonth = end.getMonth();
+        lastYear = end.getFullYear();
+        matches.push({ index: mStart, endIndex: mEnd, start, end, days: diffDays(start, end) + 1 });
+      } else if (m[7] && m[8] && m[9] && m[10]) {
+        // Cross-month named range
+        const d1 = parseInt(m[7], 10);
+        const mon1 = MONTHS[m[8].toLowerCase()];
+        const d2 = parseInt(m[9], 10);
+        const mon2 = MONTHS[m[10].toLowerCase()];
+        let yr = lastYear;
+        if (!hasBeforeWord && lastMonth >= 9 && mon1 <= 2) {
+          yr = lastYear + 1;
+        }
+        const start = resolveImplicitYear(d1, mon1, refDate, yr);
         if (!start) continue;
-        lastMonth = mon;
-        currentYear = yr;
-        matches.push({ index: m.index, start, end: null, days: null });
-      } else if (m[11] && m[12]) {
+        const endYr = mon2 < mon1 ? start.getFullYear() + 1 : start.getFullYear();
+        const end = makeValidDate(d2, mon2, endYr);
+        if (!end) continue;
+        if (end < start) { reverseRangeError = true; continue; }
+        lastMonth = end.getMonth();
+        lastYear = end.getFullYear();
+        matches.push({ index: mStart, endIndex: mEnd, start, end, days: diffDays(start, end) + 1 });
+      } else if (m[11] && m[12] && m[13]) {
+        // Same-month named range
         const d1 = parseInt(m[11], 10);
-        const mon = MONTHS[m[12].toLowerCase()];
-        if (lastMonth !== -1 && mon < lastMonth) currentYear += 1;
-        const start = makeValidDate(d1, mon, currentYear);
+        const d2 = parseInt(m[12], 10);
+        const mon = MONTHS[m[13].toLowerCase()];
+        let yr = lastYear;
+        if (!hasBeforeWord && lastMonth >= 9 && mon <= 2) {
+          yr = lastYear + 1;
+        }
+        const start = resolveImplicitYear(d1, mon, refDate, yr);
         if (!start) continue;
-        lastMonth = mon;
-        matches.push({ index: m.index, start, end: null, days: null });
+        const end = makeValidDate(d2, mon, start.getFullYear());
+        if (!end) continue;
+        if (end < start) { reverseRangeError = true; continue; }
+        lastMonth = end.getMonth();
+        lastYear = end.getFullYear();
+        matches.push({ index: mStart, endIndex: mEnd, start, end, days: diffDays(start, end) + 1 });
+      } else if (m[14] && m[15] && m[16]) {
+        // Single numeric date
+        const start = makeValidDate(parseInt(m[14], 10), parseInt(m[15], 10) - 1, parseInt(m[16], 10));
+        if (!start) continue;
+        lastMonth = start.getMonth();
+        lastYear = start.getFullYear();
+        matches.push({ index: mStart, endIndex: mEnd, start, end: null, days: null });
+      } else if (m[17] && m[18]) {
+        // Single named date
+        const d1 = parseInt(m[17], 10);
+        const mon = MONTHS[m[18].toLowerCase()];
+        let yr = lastYear;
+        // Bug 3: ONLY roll year forward when moving from late year (Oct–Dec) to early year (Jan–Mar)
+        // in forward chronological order (never on "pehle"/"before"/"پہلے" or Dec->Nov)
+        if (!hasBeforeWord && lastMonth >= 9 && mon <= 2) {
+          yr = lastYear + 1;
+        }
+        const start = resolveImplicitYear(d1, mon, refDate, yr);
+        if (!start) continue;
+        lastMonth = start.getMonth();
+        lastYear = start.getFullYear();
+        matches.push({ index: mStart, endIndex: mEnd, start, end: null, days: null });
       }
     }
 
+    const episodes = [];
     for (let i = 0; i < matches.length; i++) {
       const cur = matches[i];
-      const nextIdx = i + 1 < matches.length ? matches[i + 1].index : lower.length;
-      const snippet = lower.slice(cur.index, nextIdx);
-      const isDelivery = /delivery|dilivery|wiladat|paidaish|bacha|birth/.test(snippet);
+      const prevEnd = i > 0 ? matches[i - 1].endIndex : 0;
+      const nextStart = i + 1 < matches.length ? matches[i + 1].index : lower.length;
+
+      // Bug 2: inspect clause BEFORE and AFTER date
+      const clause = getClauseBounds(lower, cur.index, cur.endIndex, prevEnd, nextStart);
+      const isDelivery = /delivery|dilivery|wiladat|paidaish|bacha|birth|ولادت|پیدائش|ڈیلیوری|بچہ/.test(clause.fullClause);
 
       if (cur.days === null) {
-        // Filter out "din baad" / "days later" so we don't confuse gap with bleeding duration
-        const cleanedSnippet = snippet.replace(/\d{1,3}\s*(?:din|days?|roz)\s*(?:baad|later|after)/gi, " ");
-        const durMatch = cleanedSnippet.match(/(\d{1,3})\s*(?:din|days?|roz)/i);
+        // Filter out "din baad" / "days later" / "دن بعد"
+        const cleaned = clause.rightText
+          .replace(/\d{1,3}\s*(?:din|days?|roz|دن|روز)\s*(?:baad|later|after|بعد)/gi, " ")
+          .replace(/\d{1,3}\s*(?:din|days?|roz|دن|روز)\s*(?:pehle|before|پہلے)/gi, " ");
+        const durMatch = cleaned.match(/(\d{1,3})\s*(?:din|days?|roz|دن|روز)/i);
         if (durMatch) {
-          cur.days = parseInt(durMatch[1], 10);
-          if (cur.days < 1) cur.days = 1;
+          cur.days = Math.max(1, parseInt(durMatch[1], 10));
           cur.end = F.addDays(cur.start, cur.days - 1);
         } else {
           cur.days = 1;
           cur.end = cur.start;
-          cur.ongoing = /phir se aaya|shuru|jaari|ongoing|still/.test(snippet) && !/ruk gaya|band ho gaya|stopped/.test(snippet);
+          const saysOngoing = /phir se aaya|shuru|jaari|ongoing|still|شروع|جاری|چل رہا|دوبارہ آیا/.test(clause.rightText);
+          const saysStopped = /ruk gaya|band ho gaya|stopped|بند|ختم|رک گیا/.test(clause.rightText);
+          cur.ongoing = saysOngoing && !saysStopped;
         }
       }
 
@@ -135,6 +231,9 @@ window.AskAIAnalyzer = (function () {
         ongoing: Boolean(cur.ongoing)
       });
     }
+
+    // Bug 3: sort chronologically after resolving years safely
+    episodes.sort((a, b) => a.start - b.start);
 
     return { episodes, reverseRangeError };
   }
@@ -218,7 +317,7 @@ window.AskAIAnalyzer = (function () {
     };
   }
 
-  function analyze(text, lang, hijriOffset) {
+  function analyze(text, lang, hijriOffset, referenceDate) {
     const activeLang = lang || "roman-urdu";
     const T = getDict(activeLang);
     const L = labelsFor(activeLang);
@@ -227,7 +326,7 @@ window.AskAIAnalyzer = (function () {
       return { error: T.askAi.errEmpty };
     }
 
-    const { episodes, reverseRangeError } = extractEpisodes(text);
+    const { episodes, reverseRangeError } = extractEpisodes(text, referenceDate);
     if (reverseRangeError) {
       return { error: L.reverseErr };
     }
@@ -256,7 +355,10 @@ window.AskAIAnalyzer = (function () {
             title: L.epTitle(i, dateLabel),
             badge: L.nifas,
             badgeClass: "badge-nifas",
-            explanation: L.nifasExp(ep.days) + ongoingSuffix
+            explanation: L.nifasExp(ep.days) + ongoingSuffix,
+            startISO: F.formatISO(ep.start),
+            endISO: F.formatISO(ep.end),
+            days: ep.days
           });
         } else {
           lastValidEnd = F.addDays(ep.start, 39);
@@ -264,7 +366,10 @@ window.AskAIAnalyzer = (function () {
             title: L.epTitle(i, dateLabel),
             badge: L.nifasIst,
             badgeClass: "badge-nifas",
-            explanation: L.nifasSplitExp(ep.days) + ongoingSuffix
+            explanation: L.nifasSplitExp(ep.days) + ongoingSuffix,
+            startISO: F.formatISO(ep.start),
+            endISO: F.formatISO(ep.end),
+            days: ep.days
           });
         }
         continue;
@@ -277,7 +382,10 @@ window.AskAIAnalyzer = (function () {
           title: L.epTitle(i, dateLabel),
           badge: L.istihaza,
           badgeClass: "badge-istihaza",
-          explanation: L.postDelSpotExp(puritySinceLastValid) + ongoingSuffix
+          explanation: L.postDelSpotExp(puritySinceLastValid) + ongoingSuffix,
+          startISO: F.formatISO(ep.start),
+          endISO: F.formatISO(ep.end),
+          days: ep.days
         });
         prevWasDelivery = false;
         continue;
@@ -290,7 +398,10 @@ window.AskAIAnalyzer = (function () {
           title: L.epTitle(i, dateLabel),
           badge: L.review,
           badgeClass: "badge-istihaza",
-          explanation: L.within10Exp(F.formatDDMMYYYY(lastHaizStart)) + ongoingSuffix
+          explanation: L.within10Exp(F.formatDDMMYYYY(lastHaizStart)) + ongoingSuffix,
+          startISO: F.formatISO(ep.start),
+          endISO: F.formatISO(ep.end),
+          days: ep.days
         });
         continue;
       }
@@ -300,7 +411,10 @@ window.AskAIAnalyzer = (function () {
           title: L.epTitle(i, dateLabel),
           badge: L.istihaza,
           badgeClass: "badge-istihaza",
-          explanation: L.shortPurityExp(puritySinceLastValid) + ongoingSuffix
+          explanation: L.shortPurityExp(puritySinceLastValid) + ongoingSuffix,
+          startISO: F.formatISO(ep.start),
+          endISO: F.formatISO(ep.end),
+          days: ep.days
         });
         continue;
       }
@@ -310,7 +424,10 @@ window.AskAIAnalyzer = (function () {
           title: L.epTitle(i, dateLabel),
           badge: L.istihaza,
           badgeClass: "badge-istihaza",
-          explanation: L.under3Exp(ep.days) + ongoingSuffix
+          explanation: L.under3Exp(ep.days) + ongoingSuffix,
+          startISO: F.formatISO(ep.start),
+          endISO: F.formatISO(ep.end),
+          days: ep.days
         });
       } else if (ep.days <= 10) {
         lastValidEnd = ep.end;
@@ -319,7 +436,10 @@ window.AskAIAnalyzer = (function () {
           title: L.epTitle(i, dateLabel),
           badge: L.haiz,
           badgeClass: "badge-haiz",
-          explanation: L.haizExp(puritySinceLastValid >= 999 ? "15+" : `${puritySinceLastValid} ${L.days}`, ep.days) + ongoingSuffix
+          explanation: L.haizExp(puritySinceLastValid >= 999 ? "15+" : `${puritySinceLastValid} ${L.days}`, ep.days) + ongoingSuffix,
+          startISO: F.formatISO(ep.start),
+          endISO: F.formatISO(ep.end),
+          days: ep.days
         });
       } else {
         lastValidEnd = F.addDays(ep.start, 9);
@@ -328,7 +448,10 @@ window.AskAIAnalyzer = (function () {
           title: L.epTitle(i, dateLabel),
           badge: L.haizIst,
           badgeClass: "badge-haiz",
-          explanation: L.haizSplitExp(ep.days) + ongoingSuffix
+          explanation: L.haizSplitExp(ep.days) + ongoingSuffix,
+          startISO: F.formatISO(ep.start),
+          endISO: F.formatISO(ep.end),
+          days: ep.days
         });
       }
     }
@@ -341,5 +464,5 @@ window.AskAIAnalyzer = (function () {
     };
   }
 
-  return { analyze };
+  return { analyze, normalizeDigits, extractEpisodes };
 })();
