@@ -839,3 +839,17 @@ input[type="number"] {
   cursor: pointer;
   text-decoration: underline;
 }
+
+/* Bug 13: Non-intrusive Service Worker Update Banner */
+.sw-update-banner {
+  background: #e6f4f0;
+  border-bottom: 1px solid var(--primary);
+  color: var(--text);
+  padding: 0.65rem 1.25rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.85rem;
+  flex-wrap: wrap;
+  font-size: 0.9rem;
+}
