@@ -1,4 +1,4 @@
-const CACHE_NAME = "taharah-guide-v2";
+const CACHE_NAME = "tuhrtrack-v1";
 const FONT_CACHE = "taharah-fonts-v1";
 const ASSETS = [
   "./",
