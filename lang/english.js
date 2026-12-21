@@ -6,7 +6,7 @@ window.ENGLISH = {
     subtitle: "Offline Hanafi Fiqh guide for Haiz, Nifas, Isqaat, and Istihaza calculations.",
     referenceLabel: "Authentic Book (PDF):",
     referenceTitle: "Haddiya-e-Khawateen (Shaykh Muhammad Usman)",
-    referenceUrl: "https://ia800508.us.archive.org/0/items/HaddiyaEKhawateenByShaykhMuhammadUsman/HaddiyaEKhawateenByShaykhMuhammadUsman.pdf"
+    referenceUrl: "https://archive.org/details/HaddiyaEKhawateenByShaykhMuhammadUsman"
   },
   nav: {
     home: "Home",
@@ -51,7 +51,8 @@ window.ENGLISH = {
     advancedSummary: "Advanced: Previous Cycle Dates",
     prevHaizStart: "Previous Haiz Start Date",
     prevHaizEnd: "Previous Haiz End Date",
-    tuhrHabit: "Usual Purity Habit (Aadat-e-Tuhr, min 15 days)",
+    tuhrHabit: "Usual Purity Habit (Aadat-e-Tuhr, 15–365 days)",
+    maRoofahNote: "Note: Advanced Ma'roofah / Mudarribah (continuous-bleeding) splits still require consultation with a qualified Mufti/Alimah.",
     ramadanToggle: "Did these days fall during Ramadan?",
     ramadanOverrideLabel: "Exact Haiz/Nifas days inside Ramadan (leave blank to count all calculated days)",
     ramadanOverridePlaceholder: "e.g. 3"
@@ -65,7 +66,13 @@ window.ENGLISH = {
     limbUnformed: "No limbs / features formed (Haiz / Istihaza rules)",
     limbUnsure: "Unsure / unconfirmed (Consult a Mufti / Alimah)",
     purityDaysLabel: "Purity days before bleeding (optional)",
-    habitLabel: "Previous Habit (days, Nifas or Haiz as applicable)"
+    habitLabel: "Previous Habit (days, Nifas or Haiz as applicable)",
+    habitLabelFormed: "Previous Nifas Habit (1–40 days)",
+    habitLabelUnformed: "Previous Haiz Habit (3–10 days)",
+    habitLabelUnsure: "Previous Habit (Disabled — consult Mufti)",
+    habitPlaceholderFormed: "e.g. 30 days",
+    habitPlaceholderUnformed: "e.g. 5 days",
+    habitUnsureNote: "Habit input is disabled while limb formation is uncertain. Please consult a Mufti/Alimah."
   },
   nifasForm: {
     deliveryDate: "Childbirth (Delivery) Date",
@@ -92,7 +99,7 @@ window.ENGLISH = {
     complexBadge: "Mufti / Alimah Review Needed",
     notCalculated: "Pending",
     qazaRozaLabel: "Qaza Fasts Required",
-    qazaRozaNote: "Salah is excused during Haiz/Nifas with NO qaza. Only missed Ramadan fasts require Qaza. During Istihaza, Salah and fasts remain obligatory.",
+    qazaRozaNote: "Salah is excused during Haiz/Nifas with NO qaza. Only missed Ramadan fasts require Qaza. During Istihaza, Salah and fasts remain obligatory. Exact fast count depends on Fajr-to-Maghrib boundaries — enter an override if different.",
     qazaRozaComplex: "Consult Mufti"
   },
   share: {
@@ -134,8 +141,12 @@ window.ENGLISH = {
     errInvalidPurity: "Purity days must be a whole number 0 or greater.",
     errIsqaatLimb: "Please select the limb formation status for Isqaat.",
     errInvalidPrevCycle: "Previous cycle dates are invalid (end date cannot be earlier than start date).",
+    errPrevStartAfterCurrent: "Previous Haiz start date must be earlier than the current start date.",
     errPrevCycleOverlap: "Previous cycle end date overlaps with or follows the current start date.",
-    errInvalidTuhrHabit: "Aadat-e-Tuhr must be a whole number of at least 15 days.",
+    errPurityMismatch: "Manual purity days do not match the gap from previous bleeding end date. Please check both values.",
+    errInvalidTuhrHabit: "Aadat-e-Tuhr must be a whole number between 15 and 365 days.",
+    errInvalidIsqaatHaizHabit: "For unformed Isqaat (Haiz rules), previous Haiz habit must be a whole number between 3 and 10 days.",
+    errInvalidIsqaatNifasHabit: "For formed Isqaat (Nifas rules), previous Nifas habit must be a whole number between 1 and 40 days.",
     errInvalidQazaOverride: "Ramadan days override must be a whole number between 0 and calculated Haiz/Nifas days.",
     isqaatReady: "Your Isqaat Calculator result is ready.",
     confirmClearHistory: "Are you sure you want to clear all saved history?",
@@ -258,27 +269,27 @@ window.ENGLISH = {
     sampleText: "6 oct ko delivery hui 27 din khoon aaya phir band ho gaya phir 16 nov ko 2 din phir se spotting hui phir ruk gaya aur phir 2 se 4 december phir se khoon aaya phir ruk gaya phir 10 december ko phir se aaya"
   },
   pin: {
-    title: "Local Privacy PIN Lock (4-Digit)",
-    desc: "This is a local screen lock only (not server or full-device encryption). Only a random salt + SHA-256 hash is stored in browser storage.",
+    title: "Local Privacy PIN Lock (4–6 Digits)",
+    desc: "This is a local screen lock only (not server or full-device encryption). Records in browser storage are unencrypted against device/DevTools access. Only a random salt + SHA-256 hash is stored.",
     unsupported: "Your browser does not support crypto.subtle, so PIN lock is unavailable.",
     statusEnabled: "PIN Lock is currently ON.",
     statusDisabled: "PIN Lock is currently OFF.",
-    currentPin: "Current PIN (4 digits)",
-    newPin: "New PIN (4 digits)",
+    currentPin: "Current PIN (4–6 digits)",
+    newPin: "New PIN (4–6 digits)",
     confirmPin: "Confirm New PIN",
     setBtn: "Set PIN",
     changeBtn: "Change PIN",
     disableBtn: "Disable PIN",
     lockTitle: "App Locked",
-    lockSubtitle: "Enter your 4-digit PIN to continue.",
+    lockSubtitle: "Enter your 4–6 digit PIN to continue.",
     unlockBtn: "Unlock",
-    unlockAria: "Enter 4-digit PIN",
+    unlockAria: "Enter 4 to 6 digit PIN",
     forgotBtn: "Forgot PIN? Erase All Local Data",
-    errInvalidPin: "PIN must be exactly 4 digits (0-9).",
+    errInvalidPin: "PIN must be 4 to 6 digits (0-9).",
     errMismatch: "The new PIN entries do not match.",
     errWrongPin: "Incorrect PIN. Please try again.",
     errWrongCurrent: "Current PIN is incorrect.",
-    errLockout: "Too many wrong attempts. Please wait (seconds):",
+    errLockout: "Too many wrong attempts. Temporary lockout active — wait (seconds):",
     toastSet: "4-digit PIN lock enabled.",
     toastChanged: "PIN changed successfully.",
     toastDisabled: "PIN lock disabled.",
@@ -300,5 +311,9 @@ window.ENGLISH = {
     errTooLarge: "File exceeds 2 MB limit. Please select a smaller JSON backup.",
     errInvalidJson: "Backup file is corrupt or invalid JSON. Existing data was not modified.",
     confirmReplace: "Are you sure you want to replace all existing local data with this backup?"
+  },
+  swUpdate: {
+    bannerText: "Update available — reload to apply the latest version.",
+    reloadBtn: "Reload"
   }
 };
