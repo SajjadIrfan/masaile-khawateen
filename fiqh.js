@@ -1,8 +1,8 @@
-// Hanafi Fiqh Calculation Logic (Haiz, Nifas, Isqaat, Istihaza)
+// TuhrTrack — Hanafi Fiqh Calculation Logic (Haiz, Nifas, Isqaat, Istihaza)
 // Strict Gregorian date & time validation, Hijri offset support (-1/0/+1),
-// exact hour-capped durations (239h => 9d 23h, <=10 Haiz days),
-// Tuhr-e-Fasid & Istimrar complex-case protection, Advanced Cycle checks & Aadat-e-Tuhr,
-// Ramadan Qaza Roza counter, and 3-language support.
+// structured calendar `segments` (exact 240h / 960h boundary fix),
+// Hanafi Qaida 1-3 habit-window matching, Mubtadia 10/20 continuous rule,
+// Nifas extended-bleeding breakdown, future-date warnings, and 3-language support.
 
 window.FiqhCalculator = (function () {
   const MS_PER_DAY = 24 * 60 * 60 * 1000;
@@ -30,9 +30,7 @@ window.FiqhCalculator = (function () {
     const day = parseInt(match[3], 10);
     const d = new Date(year, month, day);
     if (isNaN(d.getTime())) return null;
-    if (d.getFullYear() !== year || d.getMonth() !== month || d.getDate() !== day) {
-      return null;
-    }
+    if (d.getFullYear() !== year || d.getMonth() !== month || d.getDate() !== day) return null;
     return d;
   }
 
@@ -132,36 +130,61 @@ window.FiqhCalculator = (function () {
     return `${wholeDays}d ${remHours}h`;
   }
 
+  function getTodayLocal(referenceDate) {
+    const base = referenceDate instanceof Date && !isNaN(referenceDate.getTime()) ? referenceDate : new Date();
+    return new Date(base.getFullYear(), base.getMonth(), base.getDate());
+  }
+
+  function isFutureDate(date, referenceDate) {
+    return date > getTodayLocal(referenceDate);
+  }
+
+  function makeSegment(startDate, endDate, kind) {
+    return { startISO: formatISO(startDate), endISO: formatISO(endDate), kind };
+  }
+
+  function buildMubtadiaSegments(startDate, totalDays) {
+    const segments = [];
+    let haizDays = 0;
+    let istihazaDays = 0;
+    let offset = 0;
+    while (offset < totalDays) {
+      // 10 days Haiz
+      const hLen = Math.min(10, totalDays - offset);
+      const hStart = addDays(startDate, offset);
+      const hEnd = addDays(hStart, hLen - 1);
+      segments.push(makeSegment(hStart, hEnd, "haiz"));
+      haizDays += hLen;
+      offset += hLen;
+      if (offset >= totalDays) break;
+
+      // 20 days Istihaza (Tuhr)
+      const iLen = Math.min(20, totalDays - offset);
+      const iStart = addDays(startDate, offset);
+      const iEnd = addDays(iStart, iLen - 1);
+      segments.push(makeSegment(iStart, iEnd, "istihaza"));
+      istihazaDays += iLen;
+      offset += iLen;
+    }
+    return { segments, haizDays, istihazaDays };
+  }
+
   function validateTimes(startDate, endDate, startTime, endTime, T) {
     const stRaw = typeof startTime === "string" ? startTime.trim() : "";
     const etRaw = typeof endTime === "string" ? endTime.trim() : "";
 
-    if ((stRaw && !etRaw) || (!stRaw && etRaw)) {
-      return { error: T.messages.errSingleTime };
-    }
-    if (!stRaw && !etRaw) {
-      return { hasTimes: false, startTimeObj: null, endTimeObj: null, elapsedHours: null, durationText: "" };
-    }
+    if ((stRaw && !etRaw) || (!stRaw && etRaw)) return { error: T.messages.errSingleTime };
+    if (!stRaw && !etRaw) return { hasTimes: false, startTimeObj: null, endTimeObj: null, elapsedHours: null, durationText: "" };
 
     const startTimeObj = parseTime(stRaw);
     const endTimeObj = parseTime(etRaw);
-    if (!startTimeObj || !endTimeObj) {
-      return { error: T.messages.errInvalidTime };
-    }
+    if (!startTimeObj || !endTimeObj) return { error: T.messages.errInvalidTime };
 
     const elapsedHours = computeElapsedHours(startDate, startTimeObj, endDate, endTimeObj);
-    if (elapsedHours <= 0) {
-      return { error: T.messages.errEndBeforeStartTime };
-    }
+    if (elapsedHours <= 0) return { error: T.messages.errEndBeforeStartTime };
 
     const rounded = Math.round(elapsedHours * 100) / 100;
-    return {
-      hasTimes: true,
-      startTimeObj,
-      endTimeObj,
-      elapsedHours: rounded,
-      durationText: formatDaysHours(rounded)
-    };
+    return { hasTimes: true, startTimeObj, endTimeObj, elapsedHours: rounded, durationText: formatDaysHours(rounded) };
   }
 
   function computeQazaRoza(isRamadan, qazaOverride, primaryDays, isComplexCase, T) {
@@ -191,14 +214,27 @@ window.FiqhCalculator = (function () {
         tuhrCompareLong: (p, t) => `Purity (${p} days) was longer than your usual Aadat-e-Tuhr (${t} days).`,
         purityMismatch: (m, c) =>
           `Manual purity days (${m}) do not match the gap from previous bleeding end date (${c} days). Please correct one of them.`,
-        shiftedCycleNote: (prevDay, curDay) =>
-          `Cycle date shift notice: Previous Haiz started on day ${prevDay} of the month while this cycle started on day ${curDay}. Because bleeding exceeded 10 days, please verify with a Mufti/Alimah for any habit-shift or Ma'roofah/Mudarribah nuances.`,
         tuhrFasidStatus: "Complex Case: Incomplete Purity (Tuhr-e-Fasid)",
         tuhrFasidExp: (p) =>
-          `You reported ${p} purity days, which is less than 15 days. In Hanafi fiqh, incomplete purity requires careful scholarly review. Do not treat this as a simple Haiz or Istihaza split.`,
+          `You reported ${p} purity days, which is less than 15 days. In Hanafi fiqh, incomplete purity requires careful scholarly review.`,
         istimrarStatus: "Complex Case: Prolonged Bleeding (Istimrar)",
         istimrarExp: (d) =>
-          `Bleeding lasted ${d} days, extending well beyond the maximum window into a potential Istimrar / continuous-bleeding ruling. Please consult a qualified Mufti or Alimah.`,
+          `Bleeding lasted ${d} days, extending well beyond the maximum window into a potential Istimrar ruling. Please consult a qualified Mufti or Alimah.`,
+        qaidaMissStatus: "Complex Case: Habit Window Overlap < 3 Days",
+        qaidaMissExp: (eStart, eEnd, ov) =>
+          `Based on your previous cycle end and Aadat-e-Tuhr, your expected habit window was ${eStart} to ${eEnd}, which overlapped bleeding by only ${ov} day(s) (<3 days). Please consult a Mufti/Alimah.`,
+        qaidaMatchStatus: "Haiz & Istihaza (Habit-Window Matched)",
+        qaidaMatchExp: (eStart, eEnd, hStart, hEnd, hDays, iDays) =>
+          `Expected habit window (${eStart} to ${eEnd}) overlapped bleeding on ${hStart} to ${hEnd}: ONLY those ${hDays} days are Haiz, and the remaining ${iDays} bleeding days (before and/or after) are Istihaza.`,
+        assumeHabitStartNote:
+          "Note: This preliminary split assumes bleeding began on your usual habit start date. Fill 'Advanced: Previous Cycle Dates' if it started early or late.",
+        mubtadiaContinuousStatus: "Mubtadia Continuous Bleeding (10 Haiz / 20 Tuhr)",
+        mubtadiaContinuousExp: (h, i) =>
+          `Under Hanafi fiqh for a first-time (Mubtadia) woman with continuous bleeding exceeding 10 days, the cycle repeats deterministically: 10 days Haiz followed by 20 days Tuhr (Istihaza). Total: ${h} days Haiz, ${i} days Istihaza.`,
+        mubtadiaMultiMonthNote: "Because bleeding exceeded 30 days, scholarly confirmation with a Mufti/Alimah is also recommended.",
+        nifasExtendedStatus: "Partial Determination: Nifas + Istihaza + Review Needed",
+        nifasExtendedExp: (h, tEnd, total) =>
+          `Days 1–${h} are definitively Nifas (by habit). Days ${h + 1}–${tEnd} (next 15 days minimum Tuhr) are definitively Istihaza. Days ${tEnd + 1}–${total} require your Haiz & Tuhr habits to check if a new Haiz began — please consult a Mufti/Alimah.`,
         isqaatUnsureStatus: "Complex Case: Limb Status Unconfirmed (Consult Mufti)",
         isqaatUnsureExp:
           "Because it is uncertain whether limbs/features were formed in the miscarriage, the app cannot auto-guess from weeks. Please consult a qualified Mufti or Alimah.",
@@ -206,87 +242,81 @@ window.FiqhCalculator = (function () {
         isqaatUnformedNote: "No limbs/features were formed — NOT Nifas. Hanafi Haiz/Istihaza rules applied.",
         haizUnderMinStatus: "Complete Istihaza (Less than 3 days / 72h)",
         haizUnderMinExp: (lbl) =>
-          `Bleeding lasted only ${lbl}. In Hanafi fiqh, the minimum for Haiz is 3 days and 3 nights (72 hours), so this is counted as Istihaza. Salah and fasting remain obligatory.`,
+          `Bleeding lasted only ${lbl}. Minimum for Haiz is 3 days and 3 nights (72 hours), so this is Istihaza. Salah and fasting remain obligatory.`,
         haizCompleteStatus: "Complete Haiz",
         haizCompleteChangedExp: (lbl, h) =>
-          `Bleeding lasted ${lbl} (within 72h–240h). Your previous habit was ${h} days, so because it stopped within 10 days / 240h, all of this counts as Haiz and your habit shifts.`,
+          `Bleeding lasted ${lbl} (within 72h–240h). Your previous habit was ${h} days; because it stopped within 240h, all of this counts as Haiz and your habit shifts.`,
         haizCompleteExp: (lbl) =>
           `Bleeding lasted ${lbl}, which falls within the Hanafi Haiz duration (72h–240h / 3–10 days). All of this is Haiz.`,
         haizSplitHabitStatus: "Haiz & Istihaza (By Previous Habit)",
         haizSplitHabitExp: (lbl, h, i) =>
-          `Bleeding exceeded 10 days / 240 hours (${lbl}). Based on your previous habit, ${h} days are Haiz and the remaining ${i} days are Istihaza.`,
-        haizSplitMubtadiaStatus: "Haiz & Istihaza (First-Time / Mubtadia)",
-        haizSplitMubtadiaExp: (lbl, i) =>
-          `Bleeding exceeded 10 days / 240 hours (${lbl}) with no previous habit recorded. The first 10 days are Haiz and the remaining ${i} days are Istihaza.`,
+          `Bleeding exceeded 10 days / 240 hours (${lbl}). Based on your previous habit, ${h} days are Haiz and ${i} days are Istihaza.`,
         nifasCompleteStatus: "Complete Nifas",
-        nifasCompleteExp: (lbl) =>
-          `Bleeding lasted ${lbl} (within 40 days / 960 hours). All of this counts as Nifas.`,
+        nifasCompleteExp: (lbl) => `Bleeding lasted ${lbl} (within 40 days / 960 hours). All of this counts as Nifas.`,
         nifasSplitHabitStatus: "Nifas & Istihaza (By Previous Habit)",
-        nifasSplitHabitExp: (lbl, h, i) =>
-          `Bleeding exceeded 40 days / 960 hours (${lbl}). Based on your previous habit, ${h} days are Nifas and the remaining ${i} days are Istihaza.`,
+        nifasSplitHabitExp: (lbl, h, i) => `Bleeding exceeded 40 days / 960 hours (${lbl}). Based on your previous habit, ${h} days are Nifas and ${i} days are Istihaza.`,
         nifasSplitMaxStatus: "Nifas & Istihaza (After 40 Days)",
-        nifasSplitMaxExp: (lbl, i) =>
-          `Bleeding exceeded 40 days / 960 hours (${lbl}). The first 40 days are Nifas and the remaining ${i} days are Istihaza.`,
+        nifasSplitMaxExp: (lbl, i) => `Bleeding exceeded 40 days / 960 hours (${lbl}). First 40 days are Nifas and remaining ${i} days are Istihaza.`,
         daysUnit: "days"
       };
     }
     if (lang === "ur") {
       return {
         boundaryHaiz: (d) =>
-          `انتباہ: درست وقت درج نہ ہونے کی وجہ سے ${d} دن شرعی حد (72 گھنٹے یا 240 گھنٹے) کے بالکل قریب ہیں۔ درست حساب کے لیے وقت (HH:MM) درج کریں۔`,
+          `انتباہ: درست وقت درج نہ ہونے کی وجہ سے ${d} دن شرعی حد (72 یا 240 گھنٹے) کے قریب ہیں۔ درست حساب کے لیے وقت (HH:MM) درج کریں۔`,
         boundaryNifas: (d) =>
-          `انتباہ: درست وقت درج نہ ہونے کی وجہ سے ${d} دن نفاس کی حد (40 دن / 960 گھنٹے) کے بالکل قریب ہیں۔ درست حساب کے لیے وقت (HH:MM) درج کریں۔`,
+          `انتباہ: درست وقت درج نہ ہونے کی وجہ سے ${d} دن نفاس کی حد (40 دن / 960 گھنٹے) کے قریب ہیں۔ درست حساب کے لیے وقت (HH:MM) درج کریں۔`,
         autoPurityNote: (p, dt) =>
-          `پاکی کے دن (${p}) پچھلے حیض کے اختتام (${dt}) اور موجودہ شروع ہونے کے درمیان خودکار طور پر نکالے گئے ہیں۔`,
+          `پاکی کے دن (${p}) پچھلے حیض کے اختتام (${dt}) اور موجودہ شروع کے درمیان خودکار نکالے گئے ہیں۔`,
         tuhrCompareMatch: (p, t) => `پاکی کے دن (${p}) آپ کی عام عادتِ طہر (${t} دن) کے مطابق رہے۔`,
         tuhrCompareShort: (p, t) => `پاکی کے دن (${p}) آپ کی عام عادتِ طہر (${t} دن) سے کم رہے۔`,
         tuhrCompareLong: (p, t) => `پاکی کے دن (${p}) آپ کی عام عادتِ طہر (${t} دن) سے زیادہ رہے۔`,
         purityMismatch: (m, c) =>
           `دستی پاکی کے دن (${m}) پچھلی بند تاریخ سے حساب شدہ فرق (${c} دن) کے برابر نہیں ہیں۔ براہ کرم درست کریں۔`,
-        shiftedCycleNote: (prevDay, curDay) =>
-          `تاریخ کی تبدیلی کا انتباہ: پچھلا حیض مہینے کی ${prevDay} تاریخ کو اور موجودہ ${curDay} تاریخ کو شروع ہوا۔ چونکہ خون 10 دن سے بڑھ گیا ہے، معروفہ/مضاربہ اور عادت کی تصدیق کے لیے مفتی/عالمہ سے رجوع کریں۔`,
         tuhrFasidStatus: "پیچیدہ مسئلہ: طہرِ فاسد (15 دن سے کم پاکی)",
-        tuhrFasidExp: (p) =>
-          `آپ نے پاکی کے دن ${p} بتائے ہیں، جو 15 دن سے کم ہیں۔ حنفی فقہ میں 15 دن سے کم پاکی پیچیدہ مسئلہ ہے؛ براہ کرم کسی مستند مفتی یا عالمہ سے رجوع کریں۔`,
+        tuhrFasidExp: (p) => `پاکی کے دن ${p} ہیں جو 15 دن سے کم ہیں۔ حنفی فقہ میں اس کی شرعی جانچ ضروری ہے۔`,
         istimrarStatus: "پیچیدہ مسئلہ: طویل خون / استمرار",
-        istimrarExp: (d) =>
-          `خون ${d} دن تک جاری رہا جو معمول کی حد سے بہت زیادہ ہے اور استمرار کا حکم لگ سکتا ہے۔ براہ کرم کسی مستند مفتی یا عالمہ سے تصدیق کروائیں۔`,
+        istimrarExp: (d) => `خون ${d} دن تک جاری رہا (استمرار کا امکان)۔ براہ کرم کسی مستند مفتی یا عالمہ سے رجوع کریں۔`,
+        qaidaMissStatus: "پیچیدہ مسئلہ: عادت کے دنوں سے ٹکراؤ 3 دن سے کم",
+        qaidaMissExp: (eStart, eEnd, ov) =>
+          `متوقع عادت کا وقفہ ${eStart} تا ${eEnd} تھا، جس میں صرف ${ov} دن خون آیا (3 دن سے کم)۔ براہ کرم مفتی یا عالمہ سے مشورہ کریں۔`,
+        qaidaMatchStatus: "حیض اور استحاضہ (عادت کے وقفے کے مطابق)",
+        qaidaMatchExp: (eStart, eEnd, hStart, hEnd, hDays, iDays) =>
+          `متوقع عادت کا وقفہ ${eStart} تا ${eEnd} تھا۔ صرف ${hStart} تا ${hEnd} (${hDays} دن) حیض ہیں، اور باقی ${iDays} دن (پہلے یا بعد والے) استحاضہ ہیں۔`,
+        assumeHabitStartNote:
+          "نوٹ: یہ ابتدائی تقسیم اس مفروضے پر ہے کہ خون آپ کی عام عادت کے شروع والے دن سے آیا۔ اگر جلدی یا دیر سے آیا ہو تو 'ایڈوانسڈ' تاریخیں بھریں۔",
+        mubtadiaContinuousStatus: "مبتدیہ مسلسل خون (10 حیض / 20 طہر)",
+        mubtadiaContinuousExp: (h, i) =>
+          `حنفی فقہ میں مبتدیہ (پہلی بار) کو مسلسل 10 دن سے زیادہ خون آئے تو ہر 30 دن میں 10 دن حیض اور 20 دن طہر (استحاضہ) شمار ہوتے ہیں۔ کل: ${h} دن حیض، ${i} دن استحاضہ۔`,
+        mubtadiaMultiMonthNote: "خون 30 دن سے تجاوز کر گیا ہے؛ مفتی یا عالمہ سے تصدیق بھی بہتر ہے۔",
+        nifasExtendedStatus: "جزوی فیصلہ: نفاس + استحاضہ + مزید جانچ ضروری",
+        nifasExtendedExp: (h, tEnd, total) =>
+          `دن 1 تا ${h} یقینی نفاس (عادت کے مطابق) ہیں۔ دن ${h + 1} تا ${tEnd} (کم از کم 15 دن طہر) یقینی استحاضہ ہیں۔ دن ${tEnd + 1} تا ${total} میں نئے حیض کی جانچ کے لیے مفتی یا عالمہ سے رجوع کریں۔`,
         isqaatUnsureStatus: "پیچیدہ مسئلہ: اعضا کی حالت غیر واضح (مفتی سے رجوع)",
-        isqaatUnsureExp:
-          "چونکہ اسقاط میں اعضا بنے ہونے یا نہ بنے ہونے کا یقین نہیں ہے، اس لیے ایپ خود اندازہ نہیں لگائے گی۔ براہ کرم مفتی یا عالمہ سے مشورہ کریں۔",
+        isqaatUnsureExp: "اعضا بننے کا یقین نہ ہونے کی وجہ سے ایپ خود اندازہ نہیں لگائے گی۔ براہ کرم مفتی یا عالمہ سے مشورہ کریں۔",
         isqaatFormedNote: "اعضا / خلقت ظاہر تھی — نفاس کے حنفی اصول لاگو کیے گئے ہیں۔",
         isqaatUnformedNote: "اعضا ظاہر نہیں تھے — یہ نفاس نہیں ہے؛ حیض / استحاضہ کے اصول لاگو کیے گئے ہیں۔",
         haizUnderMinStatus: "مکمل استحاضہ (3 دن / 72 گھنٹے سے کم)",
-        haizUnderMinExp: (lbl) =>
-          `خون صرف ${lbl} آیا۔ حنفی فقہ میں حیض کی کم از کم مدت 3 دن اور 3 راتیں (72 گھنٹے) ہے، اس لیے یہ استحاضہ ہے۔ نماز اور روزہ فرض ہے۔`,
+        haizUnderMinExp: (lbl) => `خون صرف ${lbl} آیا۔ حیض کی کم از کم مدت 72 گھنٹے ہے، اس لیے یہ استحاضہ ہے۔ نماز اور روزہ فرض ہے۔`,
         haizCompleteStatus: "مکمل حیض",
-        haizCompleteChangedExp: (lbl, h) =>
-          `خون ${lbl} آیا جو 72 سے 240 گھنٹوں کے اندر ہے۔ آپ کی پچھلی عادت ${h} دن تھی، لیکن 240 گھنٹے کے اندر بند ہونے سے یہ پورا حیض ہے اور عادت تبدیل ہو گئی ہے۔`,
-        haizCompleteExp: (lbl) =>
-          `خون ${lbl} آیا جو حیض کی شرعی مدت (72 تا 240 گھنٹے / 3 تا 10 دن) کے اندر ہے، لہٰذا یہ سب حیض ہے۔`,
+        haizCompleteChangedExp: (lbl, h) => `خون ${lbl} آیا (72 تا 240 گھنٹے)۔ پچھلی عادت ${h} دن تھی، 240 گھنٹوں میں بند ہونے سے سب حیض ہے۔`,
+        haizCompleteExp: (lbl) => `خون ${lbl} آیا جو حیض کی شرعی مدت (72 تا 240 گھنٹے) کے اندر ہے، لہٰذا یہ سب حیض ہے۔`,
         haizSplitHabitStatus: "حیض اور استحاضہ (پچھلی عادت کے مطابق)",
-        haizSplitHabitExp: (lbl, h, i) =>
-          `خون 10 دن / 240 گھنٹوں سے زیادہ (${lbl}) آیا۔ پچھلی عادت کے مطابق ${h} دن حیض اور باقی ${i} دن استحاضہ شمار ہوں گے۔`,
-        haizSplitMubtadiaStatus: "حیض اور استحاضہ (مبتدیہ)",
-        haizSplitMubtadiaExp: (lbl, i) =>
-          `خون 10 دن / 240 گھنٹوں سے زیادہ (${lbl}) آیا اور پچھلی عادت درج نہیں ہے۔ پہلے 10 دن حیض اور باقی ${i} دن استحاضہ شمار ہوں گے۔`,
+        haizSplitHabitExp: (lbl, h, i) => `خون 10 دن / 240 گھنٹوں سے زیادہ (${lbl}) آیا۔ پچھلی عادت کے مطابق ${h} دن حیض اور باقی ${i} دن استحاضہ ہوں گے۔`,
         nifasCompleteStatus: "مکمل نفاس",
-        nifasCompleteExp: (lbl) =>
-          `خون ${lbl} آیا جو 40 دن / 960 گھنٹوں کے اندر ہے، لہٰذا یہ مکمل نفاس ہے۔`,
+        nifasCompleteExp: (lbl) => `خون ${lbl} آیا جو 40 دن / 960 گھنٹوں کے اندر ہے، لہٰذا یہ مکمل نفاس ہے۔`,
         nifasSplitHabitStatus: "نفاس اور استحاضہ (پچھلی عادت کے مطابق)",
-        nifasSplitHabitExp: (lbl, h, i) =>
-          `خون 40 دن / 960 گھنٹوں سے بڑھ گیا (${lbl})۔ پچھلی عادت کے مطابق ${h} دن نفاس اور باقی ${i} دن استحاضہ ہوں گے۔`,
+        nifasSplitHabitExp: (lbl, h, i) => `خون 40 دن / 960 گھنٹوں سے بڑھ گیا (${lbl})۔ پچھلی عادت کے مطابق ${h} دن نفاس اور باقی ${i} دن استحاضہ ہوں گے۔`,
         nifasSplitMaxStatus: "نفاس اور استحاضہ (40 دن کے بعد استحاضہ)",
-        nifasSplitMaxExp: (lbl, i) =>
-          `خون 40 دن / 960 گھنٹوں سے بڑھ گیا (${lbl})۔ پہلے 40 دن نفاس اور باقی ${i} دن استحاضہ شمار ہوں گے۔`,
+        nifasSplitMaxExp: (lbl, i) => `خون 40 دن / 960 گھنٹوں سے بڑھ گیا (${lbl})۔ پہلے 40 دن نفاس اور باقی ${i} دن استحاضہ ہوں گے۔`,
         daysUnit: "دن"
       };
     }
     return {
       boundaryHaiz: (d) =>
-        `Hidayat: Waqt (HH:MM) darj na hone ki wajah se ${d} din Haiz ki sharai had (72 ghante ya 240 ghante) par hain. Durust ghanton ke liye shuru aur band ka waqt zaroor darj karein.`,
+        `Hidayat: Waqt (HH:MM) darj na hone ki wajah se ${d} din Haiz ki sharai had (72 ya 240 ghante) par hain. Durust ghanton ke liye waqt darj karein.`,
       boundaryNifas: (d) =>
-        `Hidayat: Waqt (HH:MM) darj na hone ki wajah se ${d} din Nifas ki had (40 din / 960 ghante) par hain. Durust ghanton ke liye waqt zaroor darj karein.`,
+        `Hidayat: Waqt (HH:MM) darj na hone ki wajah se ${d} din Nifas ki had (40 din / 960 ghante) par hain. Durust ghanton ke liye waqt darj karein.`,
       autoPurityNote: (p, dt) =>
         `Paaki ke din (${p}) pichle Haiz band (${dt}) aur maujooda shuru ke darmiyan khud-ba-khud nikale gaye hain.`,
       tuhrCompareMatch: (p, t) => `Paaki ke din (${p}) aapki aam Aadat-e-Tuhr (${t} din) ke barabar rahe.`,
@@ -294,42 +324,42 @@ window.FiqhCalculator = (function () {
       tuhrCompareLong: (p, t) => `Paaki ke din (${p}) aapki aam Aadat-e-Tuhr (${t} din) se zyada rahe.`,
       purityMismatch: (m, c) =>
         `Manual paaki ke din (${m}) pichli band tareekh ke hisaab (${c} din) se match nahi karte. Baraye meherbani durust karein.`,
-      shiftedCycleNote: (prevDay, curDay) =>
-        `Cycle date shift alert: Pichla Haiz mahine ki ${prevDay} tareekh ko aur yeh ${curDay} tareekh ko shuru hua. Khoon 10 din se zyada hai, is liye Ma'roofah/Mudarribah aur aadat ki tasdeeq ke liye Mufti/Aalima se rujoo karein.`,
       tuhrFasidStatus: "Pechida Masla: Tuhr-e-Fasid (15 din se kam paaki)",
-      tuhrFasidExp: (p) =>
-        `Aapne paaki ke din ${p} bataye hain, jo 15 din se kam hain. Hanafi fiqh mein naqis paaki pechida masla hai; isay khud se Haiz ya Istihaza na maanein balki Mufti/Aalima se jaanch karwayein.`,
+      tuhrFasidExp: (p) => `Aapne paaki ke din ${p} bataye hain (15 din se kam). Hanafi fiqh mein iski sharai jaanch zaroori hai.`,
       istimrarStatus: "Pechida Masla: Istimrar (Tawil Khoon)",
-      istimrarExp: (d) =>
-        `Khoon ${d} din tak jari raha jo maamool ki had se kaafi zyada hai (Istimrar ka imkaan). Baraye meherbani kisi mustanad Mufti ya Aalima se rujoo karein.`,
+      istimrarExp: (d) => `Khoon ${d} din tak jari raha (Istimrar ka imkaan). Baraye meherbani kisi mustanad Mufti ya Aalima se rujoo karein.`,
+      qaidaMissStatus: "Pechida Masla: Aadat Ke Dino Se Overlap 3 Din Se Kam",
+      qaidaMissExp: (eStart, eEnd, ov) =>
+        `Pichle cycle aur Aadat-e-Tuhr ke mutabiq mutawaqqa aadat ke din ${eStart} se ${eEnd} thay, jinmein sirf ${ov} din khoon aaya (3 din se kam). Mufti/Aalima se mashwara karein.`,
+      qaidaMatchStatus: "Haiz aur Istihaza (Aadat Window Match)",
+      qaidaMatchExp: (eStart, eEnd, hStart, hEnd, hDays, iDays) =>
+        `Mutawaqqa aadat (${eStart} se ${eEnd}) mein se ${hStart} se ${hEnd} (${hDays} din) SIRF Haiz hain, aur baqi ${iDays} din (pehle ya baad wale) Istihaza hain.`,
+      assumeHabitStartNote:
+        "Note: Yeh ibtidai taqseem is farz par hai ke khoon aadat ke shuru wale din aaya. Agar jaldi ya der se shuru hua ho to 'Advanced: Pichle Cycle Ki Tareekhein' bharein.",
+      mubtadiaContinuousStatus: "Mubtadia Lagatar Khoon (10 Haiz / 20 Tuhr)",
+      mubtadiaContinuousExp: (h, i) =>
+        `Hanafi fiqh mein Mubtadia (pehli baar) ko 10 din se zyada lagatar khoon aaye to har 30 din mein 10 din Haiz aur 20 din Tuhr (Istihaza) shumar hote hain. Kul: ${h} din Haiz, ${i} din Istihaza.`,
+      mubtadiaMultiMonthNote: "Khoon 30 din se zyada hai; kisi Mufti/Aalima se tasdeeq bhi karwa lein.",
+      nifasExtendedStatus: "Juzwi Faisla: Nifas + Istihaza + Mazeed Jaanch Zaroori",
+      nifasExtendedExp: (h, tEnd, total) =>
+        `Din 1–${h} yaqeeni Nifas (aadat ke mutabiq) hain. Din ${h + 1}–${tEnd} (aglay 15 din kam az kam Tuhr) yaqeeni Istihaza hain. Din ${tEnd + 1}–${total} mein naye Haiz ki jaanch ke liye Mufti/Aalima se rujoo karein.`,
       isqaatUnsureStatus: "Pechida Masla: Aaza Confirm Nahi (Mufti Se Mashwara)",
-      isqaatUnsureExp:
-        "Chunkay isqaat mein aaza banne ka confirm nahi hai, is liye app hafton se khud andaza nahi lagayegi. Baraye meherbani Mufti ya Aalima se mashwara karein.",
+      isqaatUnsureExp: "Chunkay isqaat mein aaza banne ka confirm nahi hai, is liye app hafton se khud andaza nahi lagayegi. Mufti ya Aalima se mashwara karein.",
       isqaatFormedNote: "Aaza / khalqat zahir thi — Nifas ke Hanafi usool lagoo kiye gaye hain.",
       isqaatUnformedNote: "Aaza zahir nahi thay — yeh Nifas nahi hai; Haiz / Istihaza ke usool lagoo kiye gaye hain.",
       haizUnderMinStatus: "Mukammal Istihaza (3 din / 72 ghante se kam)",
-      haizUnderMinExp: (lbl) =>
-        `Khoon sirf ${lbl} aaya hai. Hanafi fiqh mein Haiz ki kam az kam muddat 3 din aur 3 raatein (72 ghante) hai, is liye yeh Istihaza shumar hoga. Namaz aur roza ada karna zaroori hai.`,
+      haizUnderMinExp: (lbl) => `Khoon sirf ${lbl} aaya hai. Haiz ki kam az kam muddat 72 ghante hai, is liye yeh Istihaza shumar hoga. Namaz aur roza farz hai.`,
       haizCompleteStatus: "Mukammal Haiz",
-      haizCompleteChangedExp: (lbl, h) =>
-        `Khoon ${lbl} aaya jo 72 se 240 ghante ke darmiyan hai. Aapki pichli aadat ${h} din thi, lekin 240 ghante ke andar band hone ki wajah se ab yeh tamam Haiz shumar hoga aur aadat tabdeel ho gayi hai.`,
-      haizCompleteExp: (lbl) =>
-        `Khoon ${lbl} aaya jo Haiz ki sharai muddat (72–240 ghante / 3–10 din) ke andar hai. Lehaza yeh tamam Haiz hai.`,
+      haizCompleteChangedExp: (lbl, h) => `Khoon ${lbl} aaya (72–240 ghante). Aapki pichli aadat ${h} din thi, 240 ghante mein band hone ki wajah se tamam Haiz hai aur aadat badal gayi hai.`,
+      haizCompleteExp: (lbl) => `Khoon ${lbl} aaya jo Haiz ki sharai muddat (72–240 ghante / 3–10 din) ke andar hai. Lehaza yeh tamam Haiz hai.`,
       haizSplitHabitStatus: "Haiz aur Istihaza (Aadat ke mutabiq)",
-      haizSplitHabitExp: (lbl, h, i) =>
-        `Khoon 10 din / 240 ghante se zyada (${lbl}) aaya hai. Aapki pichli aadat ke mutabiq shuru ke ${h} din Haiz aur baqi ${i} din Istihaza honge.`,
-      haizSplitMubtadiaStatus: "Haiz aur Istihaza (Mubtadia)",
-      haizSplitMubtadiaExp: (lbl, i) =>
-        `Khoon 10 din / 240 ghante se zyada (${lbl}) aaya hai aur koi pichli aadat darj nahi hai. Pehle 10 din Haiz aur baqi ${i} din Istihaza honge.`,
+      haizSplitHabitExp: (lbl, h, i) => `Khoon 10 din / 240 ghante se zyada (${lbl}) aaya hai. Pichli aadat ke mutabiq ${h} din Haiz aur baqi ${i} din Istihaza honge.`,
       nifasCompleteStatus: "Mukammal Nifas",
-      nifasCompleteExp: (lbl) =>
-        `Khoon ${lbl} aaya jo 40 din / 960 ghante ke andar hai. Lehaza yeh tamam Nifas shumar hoga.`,
+      nifasCompleteExp: (lbl) => `Khoon ${lbl} aaya jo 40 din / 960 ghante ke andar hai. Lehaza yeh tamam Nifas shumar hoga.`,
       nifasSplitHabitStatus: "Nifas aur Istihaza (Aadat ke mutabiq)",
-      nifasSplitHabitExp: (lbl, h, i) =>
-        `Khoon 40 din / 960 ghante se badh gaya hai (${lbl}). Aapki pichli aadat ke mutabiq ${h} din Nifas aur baqi ${i} din Istihaza shumar honge.`,
+      nifasSplitHabitExp: (lbl, h, i) => `Khoon 40 din / 960 ghante se badh gaya hai (${lbl}). Pichli aadat ke mutabiq ${h} din Nifas aur baqi ${i} din Istihaza honge.`,
       nifasSplitMaxStatus: "Nifas aur Istihaza (40 din ke baad Istihaza)",
-      nifasSplitMaxExp: (lbl, i) =>
-        `Khoon 40 din / 960 ghante se badh gaya hai (${lbl}). Pehle 40 din Nifas aur us ke baad ke ${i} din Istihaza shumar honge.`,
+      nifasSplitMaxExp: (lbl, i) => `Khoon 40 din / 960 ghante se badh gaya hai (${lbl}). Pehle 40 din Nifas aur baqi ${i} din Istihaza honge.`,
       daysUnit: "din"
     };
   }
@@ -350,6 +380,7 @@ window.FiqhCalculator = (function () {
     notes,
     lang,
     hijriOffset,
+    referenceDate,
     _isqaatContext
   }) {
     const activeLang = lang || "roman-urdu";
@@ -368,7 +399,7 @@ window.FiqhCalculator = (function () {
     const timeCheck = validateTimes(start, end, startTime, endTime, T);
     if (timeCheck.error) return { error: timeCheck.error };
 
-    // Advanced previous cycle validation (Bug 9)
+    // Advanced previous cycle validation
     const hasPrevStart = prevHaizStart && String(prevHaizStart).trim();
     const hasPrevEnd = prevHaizEnd && String(prevHaizEnd).trim();
     let prevStartDate = null;
@@ -387,7 +418,6 @@ window.FiqhCalculator = (function () {
       return { error: T.messages.errInvalidPrevCycle };
     }
 
-    // Bug 8: strict 15..365 bounds on Aadat-e-Tuhr
     const tuhrParsed = parseStrictInt(tuhrHabit);
     const hasTuhrHabit = !tuhrParsed.empty;
     if (hasTuhrHabit && (!tuhrParsed.valid || tuhrParsed.value < 15 || tuhrParsed.value > 365)) {
@@ -395,7 +425,6 @@ window.FiqhCalculator = (function () {
     }
     const tuhrHabitVal = hasTuhrHabit ? tuhrParsed.value : null;
 
-    // Habit validation (Bug 10 distinct Isqaat error)
     const habitParsed = parseStrictInt(previousHabit);
     const hasHabit = !isFirstTime && !habitParsed.empty;
     if (hasHabit && (!habitParsed.valid || habitParsed.value < 3 || habitParsed.value > 10)) {
@@ -403,23 +432,22 @@ window.FiqhCalculator = (function () {
     }
     const habitDays = hasHabit ? habitParsed.value : null;
 
-    // Purity days + cross-check with prevEndDate (Bug 9)
     const purityParsed = parseStrictInt(purityDays);
     let hasPurity = !purityParsed.empty;
     let purityVal = null;
     const explanations = [_isqaatContext ? T.messages.isqaatReady : T.messages.haizReady];
 
     if (hasPurity) {
-      if (!purityParsed.valid || purityParsed.value < 0) {
-        return { error: T.messages.errInvalidPurity };
-      }
+      if (!purityParsed.valid || purityParsed.value < 0) return { error: T.messages.errInvalidPurity };
       purityVal = purityParsed.value;
-      if (prevEndDate) {
+      if (prevEndDate && !hasTuhrHabit) {
         const computedGap = diffDaysInclusive(prevEndDate, start) - 2;
         if (computedGap < 0) return { error: T.messages.errPrevCycleOverlap };
-        if (purityVal !== computedGap) {
-          return { error: P.purityMismatch(purityVal, computedGap) };
-        }
+        if (purityVal !== computedGap) return { error: P.purityMismatch(purityVal, computedGap) };
+      } else if (prevEndDate && hasTuhrHabit) {
+        const computedGap = diffDaysInclusive(prevEndDate, start) - 2;
+        if (computedGap < 0) return { error: T.messages.errPrevCycleOverlap };
+        if (purityVal !== computedGap) return { error: P.purityMismatch(purityVal, computedGap) };
       }
     } else if (prevEndDate) {
       const autoPurity = diffDaysInclusive(prevEndDate, start) - 2;
@@ -429,23 +457,19 @@ window.FiqhCalculator = (function () {
       explanations.push(P.autoPurityNote(purityVal, formatDDMMYYYY(prevEndDate)));
     }
 
-    // Bug 8: Compare purity against Aadat-e-Tuhr
     if (hasPurity && hasTuhrHabit) {
-      if (purityVal === tuhrHabitVal) {
-        explanations.push(P.tuhrCompareMatch(purityVal, tuhrHabitVal));
-      } else if (purityVal < tuhrHabitVal) {
-        explanations.push(P.tuhrCompareShort(purityVal, tuhrHabitVal));
-      } else {
-        explanations.push(P.tuhrCompareLong(purityVal, tuhrHabitVal));
-      }
+      if (purityVal === tuhrHabitVal) explanations.push(P.tuhrCompareMatch(purityVal, tuhrHabitVal));
+      else if (purityVal < tuhrHabitVal) explanations.push(P.tuhrCompareShort(purityVal, tuhrHabitVal));
+      else explanations.push(P.tuhrCompareLong(purityVal, tuhrHabitVal));
     }
 
     const totalDays = diffDaysInclusive(start, end);
     const elapsedHours = timeCheck.elapsedHours;
-    // Bug 1: consistent effective days when exact hours are supplied
     const effectiveDays = timeCheck.hasTimes ? Math.ceil(elapsedHours / 24) : totalDays;
     const durationLabel = timeCheck.hasTimes ? timeCheck.durationText : `${totalDays} ${P.daysUnit}`;
 
+    const hasFutureDateWarning = isFutureDate(start, referenceDate) || isFutureDate(end, referenceDate);
+    if (hasFutureDateWarning) explanations.push(T.messages.futureDateWarning);
     if (hasHabit) explanations.push(T.messages.habitConsidered);
 
     const rawInputs = {
@@ -487,99 +511,210 @@ window.FiqhCalculator = (function () {
       prevHaizStartISO: prevStartDate ? formatISO(prevStartDate) : "",
       prevHaizEndISO: prevEndDate ? formatISO(prevEndDate) : "",
       tuhrHabit: tuhrHabitVal,
+      hasFutureDateWarning,
       notes: rawInputs.notes,
       rawInputs
     };
 
-    // Complex case 1: Tuhr-e-Fasid
+    const isUnderMin = timeCheck.hasTimes ? elapsedHours < 72 : totalDays < 3;
+    const isWithinMax = timeCheck.hasTimes ? elapsedHours <= 240 : totalDays <= 10;
+
+    // 1. Check Qaida 1-3 habit-window matching BEFORE generic Tuhr-e-Fasid when early bleeding starts
+    // inside previous Tuhr (e.g. Tamreen 1 Q1: prevEnd Oct 10, tuhrHabit 20, habit 5, bleeding Oct 27–Nov 6!)
+    const canMatchHabitWindow = !isWithinMax && hasHabit && prevEndDate && hasTuhrHabit;
+    if (canMatchHabitWindow) {
+      const expectedStart = addDays(prevEndDate, tuhrHabitVal + 1);
+      const expectedEnd = addDays(expectedStart, habitDays - 1);
+      const overlapStart = start > expectedStart ? start : expectedStart;
+      const overlapEnd = end < expectedEnd ? end : expectedEnd;
+      const overlapDays = overlapEnd >= overlapStart ? diffDaysInclusive(overlapStart, overlapEnd) : 0;
+
+      if (overlapDays < 3) {
+        explanations.push(P.qaidaMissExp(formatDDMMYYYY(expectedStart), formatDDMMYYYY(expectedEnd), overlapDays));
+        explanations.push(T.messages.furtherCheckNeeded);
+        return Object.assign(baseFields, {
+          haizDays: null,
+          istihazaDays: null,
+          segments: [makeSegment(start, end, "complex")],
+          isComplexCase: true,
+          needsFurtherCheck: true,
+          isRamadan: Boolean(isRamadan),
+          qazaRoza: null,
+          statusText: P.qaidaMissStatus,
+          explanations
+        });
+      }
+
+      // If bleeding extends past overlapEnd + 15 (crossing into next month's cycle) -> Istimrar complex
+      const postDays = overlapEnd < end ? diffDaysInclusive(addDays(overlapEnd, 1), end) : 0;
+      if (postDays > 15) {
+        explanations.push(P.istimrarExp(totalDays));
+        explanations.push(T.form.maRoofahNote);
+        explanations.push(T.messages.furtherCheckNeeded);
+        return Object.assign(baseFields, {
+          haizDays: null,
+          istihazaDays: null,
+          segments: [makeSegment(start, end, "complex")],
+          isComplexCase: true,
+          needsFurtherCheck: true,
+          isRamadan: Boolean(isRamadan),
+          qazaRoza: null,
+          statusText: P.istimrarStatus,
+          explanations
+        });
+      }
+
+      const segments = [];
+      if (start < overlapStart) {
+        segments.push(makeSegment(start, addDays(overlapStart, -1), "istihaza"));
+      }
+      segments.push(makeSegment(overlapStart, overlapEnd, "haiz"));
+      if (overlapEnd < end) {
+        segments.push(makeSegment(addDays(overlapEnd, 1), end, "istihaza"));
+      }
+      const haizDays = overlapDays;
+      const istihazaDays = totalDays - overlapDays;
+      explanations.push(
+        P.qaidaMatchExp(
+          formatDDMMYYYY(expectedStart),
+          formatDDMMYYYY(expectedEnd),
+          formatDDMMYYYY(overlapStart),
+          formatDDMMYYYY(overlapEnd),
+          haizDays,
+          istihazaDays
+        )
+      );
+      const qaza = computeQazaRoza(isRamadan, qazaOverride, haizDays, false, T);
+      if (qaza.error) return { error: qaza.error };
+      return Object.assign(baseFields, {
+        haizDays,
+        istihazaDays,
+        segments,
+        isComplexCase: false,
+        needsFurtherCheck: false,
+        isRamadan: Boolean(isRamadan),
+        qazaRoza: qaza.count,
+        statusText: P.qaidaMatchStatus,
+        explanations
+      });
+    }
+
+    // 2. Complex case: Tuhr-e-Fasid (<15 purity days) for non-habit-window cases
     if (hasPurity && purityVal < 15) {
       explanations.push(P.tuhrFasidExp(purityVal));
       explanations.push(T.messages.furtherCheckNeeded);
-      const qaza = computeQazaRoza(isRamadan, qazaOverride, 0, true, T);
       return Object.assign(baseFields, {
         haizDays: null,
         istihazaDays: null,
+        segments: [makeSegment(start, end, "complex")],
         isComplexCase: true,
         needsFurtherCheck: true,
         isRamadan: Boolean(isRamadan),
-        qazaRoza: qaza.count,
+        qazaRoza: null,
         statusText: P.tuhrFasidStatus,
         explanations
       });
     }
 
-    // Complex case 2: Istimrar
+    // 3. Under 72h / 3 days => Complete Istihaza
+    if (isUnderMin) {
+      const istihazaDays = effectiveDays;
+      explanations.push(P.haizUnderMinExp(durationLabel));
+      const qaza = computeQazaRoza(isRamadan, qazaOverride, 0, false, T);
+      if (qaza.error) return { error: qaza.error };
+      return Object.assign(baseFields, {
+        haizDays: 0,
+        istihazaDays,
+        segments: [makeSegment(start, end, "istihaza")],
+        isComplexCase: false,
+        needsFurtherCheck: false,
+        isRamadan: Boolean(isRamadan),
+        qazaRoza: qaza.count,
+        statusText: P.haizUnderMinStatus,
+        explanations
+      });
+    }
+
+    // 4. Within 72h–240h / 3–10 days => Complete Haiz (ONE full segment covering all calendar dates!)
+    if (isWithinMax) {
+      const haizDays = Math.min(10, effectiveDays);
+      if (hasHabit && habitDays !== haizDays) explanations.push(P.haizCompleteChangedExp(durationLabel, habitDays));
+      else explanations.push(P.haizCompleteExp(durationLabel));
+      if (!timeCheck.hasTimes && (totalDays === 3 || totalDays === 10)) explanations.push(P.boundaryHaiz(totalDays));
+      const qaza = computeQazaRoza(isRamadan, qazaOverride, haizDays, false, T);
+      if (qaza.error) return { error: qaza.error };
+      return Object.assign(baseFields, {
+        haizDays,
+        istihazaDays: 0,
+        segments: [makeSegment(start, end, "haiz")],
+        isComplexCase: false,
+        needsFurtherCheck: false,
+        isRamadan: Boolean(isRamadan),
+        qazaRoza: qaza.count,
+        statusText: P.haizCompleteStatus,
+        explanations
+      });
+    }
+
+    // 5. Mubtadia deterministic repeating 10 Haiz / 20 Tuhr rule (Book s.28 masla 5)
+    if (isFirstTime) {
+      const { segments, haizDays, istihazaDays } = buildMubtadiaSegments(start, totalDays);
+      explanations.push(P.mubtadiaContinuousExp(haizDays, istihazaDays));
+      if (totalDays > 30) explanations.push(P.mubtadiaMultiMonthNote);
+      const qaza = computeQazaRoza(isRamadan, qazaOverride, haizDays, false, T);
+      if (qaza.error) return { error: qaza.error };
+      return Object.assign(baseFields, {
+        haizDays,
+        istihazaDays,
+        segments,
+        isComplexCase: false,
+        needsFurtherCheck: totalDays > 30,
+        isRamadan: Boolean(isRamadan),
+        qazaRoza: qaza.count,
+        statusText: P.mubtadiaContinuousStatus,
+        explanations
+      });
+    }
+
+    // 6. Prolonged bleeding Istimrar (> habit+15 or > 25 when no habit)
     const istimrarThreshold = (hasHabit ? habitDays : 10) + 15;
     if (effectiveDays > istimrarThreshold) {
       explanations.push(P.istimrarExp(effectiveDays));
       if (hasTuhrHabit) explanations.push(T.form.maRoofahNote);
       explanations.push(T.messages.furtherCheckNeeded);
-      const qaza = computeQazaRoza(isRamadan, qazaOverride, 0, true, T);
       return Object.assign(baseFields, {
         haizDays: null,
         istihazaDays: null,
+        segments: [makeSegment(start, end, "complex")],
         isComplexCase: true,
         needsFurtherCheck: true,
         isRamadan: Boolean(isRamadan),
-        qazaRoza: qaza.count,
+        qazaRoza: null,
         statusText: P.istimrarStatus,
         explanations
       });
     }
 
-    if (!timeCheck.hasTimes && (totalDays === 3 || totalDays === 10 || totalDays === 11)) {
-      explanations.push(P.boundaryHaiz(totalDays));
-    }
-
-    if (effectiveDays > 10 && prevStartDate && prevStartDate.getDate() !== start.getDate()) {
-      explanations.push(P.shiftedCycleNote(prevStartDate.getDate(), start.getDate()));
-    }
-
-    const isUnderMin = timeCheck.hasTimes ? elapsedHours < 72 : totalDays < 3;
-    const isWithinMax = timeCheck.hasTimes ? elapsedHours <= 240 : totalDays <= 10;
-
-    let haizDays = 0;
-    let istihazaDays = 0;
-    let statusText = "";
-
-    if (isUnderMin) {
-      haizDays = 0;
-      istihazaDays = effectiveDays;
-      statusText = P.haizUnderMinStatus;
-      explanations.push(P.haizUnderMinExp(durationLabel));
-    } else if (isWithinMax) {
-      // Bug 1: cap numeric Haiz days at 10 when exact hours <= 240h
-      haizDays = Math.min(10, effectiveDays);
-      istihazaDays = 0;
-      statusText = P.haizCompleteStatus;
-      if (hasHabit && habitDays !== haizDays) {
-        explanations.push(P.haizCompleteChangedExp(durationLabel, habitDays));
-      } else {
-        explanations.push(P.haizCompleteExp(durationLabel));
-      }
-    } else if (hasHabit) {
-      haizDays = habitDays;
-      istihazaDays = Math.max(0, effectiveDays - habitDays);
-      statusText = P.haizSplitHabitStatus;
-      explanations.push(P.haizSplitHabitExp(durationLabel, habitDays, istihazaDays));
-    } else {
-      haizDays = 10;
-      istihazaDays = Math.max(0, effectiveDays - 10);
-      statusText = P.haizSplitMubtadiaStatus;
-      explanations.push(P.haizSplitMubtadiaExp(durationLabel, istihazaDays));
-    }
-
-    const qaza = computeQazaRoza(isRamadan, qazaOverride, haizDays, false, T);
+    // 7. Fallback preliminary first-`habit`-days split when Advanced cycle is not entered
+    const primary = hasHabit ? habitDays : 10;
+    const istihazaDays = Math.max(0, totalDays - primary);
+    const haizEnd = addDays(start, primary - 1);
+    const segments = [makeSegment(start, haizEnd, "haiz")];
+    if (haizEnd < end) segments.push(makeSegment(addDays(haizEnd, 1), end, "istihaza"));
+    if (!timeCheck.hasTimes && totalDays === 11) explanations.push(P.boundaryHaiz(totalDays));
+    explanations.push(P.haizSplitHabitExp(durationLabel, primary, istihazaDays));
+    explanations.push(P.assumeHabitStartNote);
+    const qaza = computeQazaRoza(isRamadan, qazaOverride, primary, false, T);
     if (qaza.error) return { error: qaza.error };
-
     return Object.assign(baseFields, {
-      haizDays,
+      haizDays: primary,
       istihazaDays,
+      segments,
       isComplexCase: false,
       needsFurtherCheck: false,
       isRamadan: Boolean(isRamadan),
       qazaRoza: qaza.count,
-      statusText,
+      statusText: P.haizSplitHabitStatus,
       explanations
     });
   }
@@ -596,6 +731,7 @@ window.FiqhCalculator = (function () {
     notes,
     lang,
     hijriOffset,
+    referenceDate,
     _isqaatContext
   }) {
     const activeLang = lang || "roman-urdu";
@@ -627,6 +763,8 @@ window.FiqhCalculator = (function () {
     const durationLabel = timeCheck.hasTimes ? timeCheck.durationText : `${totalDays} ${P.daysUnit}`;
 
     const explanations = [_isqaatContext ? T.messages.isqaatReady : T.messages.nifasReady];
+    const hasFutureDateWarning = isFutureDate(start, referenceDate) || isFutureDate(end, referenceDate);
+    if (hasFutureDateWarning) explanations.push(T.messages.futureDateWarning);
     if (hasHabit) explanations.push(T.messages.habitConsidered);
 
     const rawInputs = {
@@ -659,23 +797,34 @@ window.FiqhCalculator = (function () {
       effectiveDays,
       habitDays,
       purityVal: null,
+      hasFutureDateWarning,
       notes: rawInputs.notes,
       rawInputs
     };
 
-    const istimrarThreshold = (hasHabit ? habitDays : 40) + 15;
-    if (effectiveDays > istimrarThreshold) {
-      explanations.push(P.istimrarExp(effectiveDays));
+    // Nifas extended bleeding (> habit + 15, e.g., habit 15, bleeding 50 days)
+    const nifasBase = hasHabit ? habitDays : 40;
+    if (effectiveDays > nifasBase + 15) {
+      const nifasEnd = addDays(start, nifasBase - 1);
+      const minTuhrStart = addDays(nifasEnd, 1);
+      const minTuhrEnd = addDays(nifasEnd, 15);
+      const complexStart = addDays(minTuhrEnd, 1);
+      const segments = [
+        makeSegment(start, nifasEnd, "nifas"),
+        makeSegment(minTuhrStart, minTuhrEnd, "istihaza")
+      ];
+      if (complexStart <= end) segments.push(makeSegment(complexStart, end, "complex"));
+      explanations.push(P.nifasExtendedExp(nifasBase, nifasBase + 15, totalDays));
       explanations.push(T.messages.furtherCheckNeeded);
-      const qaza = computeQazaRoza(isRamadan, qazaOverride, 0, true, T);
       return Object.assign(baseFields, {
-        nifasDays: null,
-        istihazaDays: null,
+        nifasDays: nifasBase,
+        istihazaDays: 15,
+        segments,
         isComplexCase: true,
         needsFurtherCheck: true,
         isRamadan: Boolean(isRamadan),
-        qazaRoza: qaza.count,
-        statusText: P.istimrarStatus,
+        qazaRoza: null,
+        statusText: P.nifasExtendedStatus,
         explanations
       });
     }
@@ -685,38 +834,45 @@ window.FiqhCalculator = (function () {
     }
 
     const isWithinMax = timeCheck.hasTimes ? elapsedHours <= 960 : totalDays <= 40;
-    let nifasDays = 0;
-    let istihazaDays = 0;
-    let statusText = "";
-
     if (isWithinMax) {
-      nifasDays = Math.min(40, effectiveDays);
-      istihazaDays = 0;
-      statusText = P.nifasCompleteStatus;
+      const nifasDays = Math.min(40, effectiveDays);
       explanations.push(P.nifasCompleteExp(durationLabel));
-    } else if (hasHabit) {
-      nifasDays = habitDays;
-      istihazaDays = Math.max(0, effectiveDays - habitDays);
-      statusText = P.nifasSplitHabitStatus;
-      explanations.push(P.nifasSplitHabitExp(durationLabel, habitDays, istihazaDays));
-    } else {
-      nifasDays = 40;
-      istihazaDays = Math.max(0, effectiveDays - 40);
-      statusText = P.nifasSplitMaxStatus;
-      explanations.push(P.nifasSplitMaxExp(durationLabel, istihazaDays));
+      const qaza = computeQazaRoza(isRamadan, qazaOverride, nifasDays, false, T);
+      if (qaza.error) return { error: qaza.error };
+      return Object.assign(baseFields, {
+        nifasDays,
+        istihazaDays: 0,
+        segments: [makeSegment(start, end, "nifas")],
+        isComplexCase: false,
+        needsFurtherCheck: false,
+        isRamadan: Boolean(isRamadan),
+        qazaRoza: qaza.count,
+        statusText: P.nifasCompleteStatus,
+        explanations
+      });
     }
 
-    const qaza = computeQazaRoza(isRamadan, qazaOverride, nifasDays, false, T);
+    const primary = hasHabit ? habitDays : 40;
+    const istihazaDays = Math.max(0, totalDays - primary);
+    const nifasEnd = addDays(start, primary - 1);
+    const segments = [makeSegment(start, nifasEnd, "nifas")];
+    if (nifasEnd < end) segments.push(makeSegment(addDays(nifasEnd, 1), end, "istihaza"));
+    explanations.push(
+      hasHabit
+        ? P.nifasSplitHabitExp(durationLabel, habitDays, istihazaDays)
+        : P.nifasSplitMaxExp(durationLabel, istihazaDays)
+    );
+    const qaza = computeQazaRoza(isRamadan, qazaOverride, primary, false, T);
     if (qaza.error) return { error: qaza.error };
-
     return Object.assign(baseFields, {
-      nifasDays,
+      nifasDays: primary,
       istihazaDays,
+      segments,
       isComplexCase: false,
       needsFurtherCheck: false,
       isRamadan: Boolean(isRamadan),
       qazaRoza: qaza.count,
-      statusText,
+      statusText: hasHabit ? P.nifasSplitHabitStatus : P.nifasSplitMaxStatus,
       explanations
     });
   }
@@ -734,7 +890,8 @@ window.FiqhCalculator = (function () {
     qazaOverride,
     notes,
     lang,
-    hijriOffset
+    hijriOffset,
+    referenceDate
   }) {
     const activeLang = lang || "roman-urdu";
     const T = getDict(activeLang);
@@ -755,6 +912,10 @@ window.FiqhCalculator = (function () {
       if (end < start) return { error: T.messages.errEndBeforeStart };
       const timeCheck = validateTimes(start, end, startTime, endTime, T);
       if (timeCheck.error) return { error: timeCheck.error };
+      const hasFutureDateWarning = isFutureDate(start, referenceDate) || isFutureDate(end, referenceDate);
+      const exps = [T.messages.isqaatReady];
+      if (hasFutureDateWarning) exps.push(T.messages.futureDateWarning);
+      exps.push(P.isqaatUnsureExp, T.messages.furtherCheckNeeded);
 
       const rawInputs = {
         startStr: formatISO(start),
@@ -790,14 +951,16 @@ window.FiqhCalculator = (function () {
         haizDays: null,
         nifasDays: null,
         istihazaDays: null,
+        segments: [makeSegment(start, end, "complex")],
         habitDays: null,
         purityVal: null,
         isComplexCase: true,
         needsFurtherCheck: true,
         isRamadan: Boolean(isRamadan),
         qazaRoza: null,
+        hasFutureDateWarning,
         statusText: P.isqaatUnsureStatus,
-        explanations: [T.messages.isqaatReady, P.isqaatUnsureExp, T.messages.furtherCheckNeeded],
+        explanations: exps,
         notes: rawInputs.notes,
         rawInputs
       };
@@ -816,6 +979,7 @@ window.FiqhCalculator = (function () {
         notes,
         lang: activeLang,
         hijriOffset: off,
+        referenceDate,
         _isqaatContext: true
       });
       if (res.error) return res;
@@ -826,7 +990,6 @@ window.FiqhCalculator = (function () {
       return res;
     }
 
-    // limbStatus === "unformed" -> NOT Nifas, apply Haiz/Istihaza rules
     const res = calculateHaiz({
       startStr,
       endStr,
@@ -840,6 +1003,7 @@ window.FiqhCalculator = (function () {
       notes,
       lang: activeLang,
       hijriOffset: off,
+      referenceDate,
       _isqaatContext: true
     });
     if (res.error) return res;
