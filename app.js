@@ -602,6 +602,7 @@
       nifasDays: res.nifasDays !== undefined ? res.nifasDays : null,
       istihazaDays: res.istihazaDays !== undefined ? res.istihazaDays : null,
       isComplexCase: Boolean(res.isComplexCase),
+      segments: Array.isArray(res.segments) ? res.segments : null,
       isRamadan: Boolean(res.isRamadan),
       qazaRoza: res.qazaRoza !== undefined ? res.qazaRoza : null,
       statusText: res.statusText
@@ -629,6 +630,7 @@
       nifasDays: res.nifasDays !== undefined ? res.nifasDays : null,
       istihazaDays: res.istihazaDays !== undefined ? res.istihazaDays : null,
       isComplexCase: Boolean(res.isComplexCase),
+      segments: Array.isArray(res.segments) ? res.segments : null,
       isRamadan: Boolean(res.isRamadan),
       qazaRoza: res.qazaRoza !== undefined ? res.qazaRoza : null,
       statusText: res.statusText,
@@ -685,8 +687,25 @@
       }
     }
 
-    // Mark cycle days
+    // Mark cycle days (prefer structured `segments` for exact 240h/960h & Qaida 1-3 splits)
     rawCycles.forEach((cyc) => {
+      if (Array.isArray(cyc.segments) && cyc.segments.length) {
+        cyc.segments.forEach((seg) => {
+          const sStart = F.parseISODate(seg.startISO);
+          const sEnd = F.parseISODate(seg.endISO);
+          if (!sStart || !sEnd || sEnd < sStart) return;
+          const len = F.diffDaysInclusive(sStart, sEnd);
+          for (let i = 0; i < len; i++) {
+            const d = F.addDays(sStart, i);
+            const cell = ensureDay(F.formatISO(d));
+            cell.status = seg.kind || "complex";
+            if (!cell.entries.includes(cyc)) cell.entries.push(cyc);
+          }
+        });
+        return;
+      }
+
+      // Backward-compatible fallback for older saved History records without `segments`
       const isComplex = Boolean(cyc.isComplexCase);
       const isNifasLike = cyc.type === "nifas" || (cyc.type === "isqaat" && cyc.isqaatLimbStatus === "formed");
       const primaryDays = isNifasLike ? (cyc.nifasDays || 0) : (cyc.haizDays || 0);
@@ -1639,6 +1658,7 @@
         nifasDays: typeof h.nifasDays === "number" ? h.nifasDays : null,
         istihazaDays: typeof h.istihazaDays === "number" ? h.istihazaDays : null,
         isComplexCase: Boolean(h.isComplexCase),
+        segments: Array.isArray(h.segments) ? h.segments : null,
         isRamadan: Boolean(h.isRamadan),
         qazaRoza: typeof h.qazaRoza === "number" ? h.qazaRoza : null,
         statusText: typeof h.statusText === "string" ? h.statusText : "",
