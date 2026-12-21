@@ -3,8 +3,8 @@
 
 window.ROMAN_URDU = {
   app: {
-    title: "Hanafi Taharah Guide",
-    subtitle: "Haiz, Nifas, Isqaat aur Istihaza ke liye offline Hanafi Fiqh guide",
+    title: "TuhrTrack",
+    subtitle: "Haiz, Nifas, Isqaat aur Istihaza ke sharai ahkam ki offline Hanafi Fiqh guide",
     referenceLabel: "Mustanad Kitab (PDF):",
     referenceTitle: "Haddiya-e-Khawateen (Shaykh Muhammad Usman)",
     referenceUrl: "https://archive.org/details/HaddiyaEKhawateenByShaykhMuhammadUsman"
@@ -133,6 +133,8 @@ window.ROMAN_URDU = {
     furtherCheckNeeded: "Aapke diye gaye data ki bunyaad par mazeed sharai jaanch zaroori hai.",
     errMissingDates: "Baraye meherbani shuru aur band hone ki dono tareekhein darj karein.",
     errInvalidDate: "Darj ki gayi tareekh durust nahi hai. Baraye meherbani sahi calendar tareekh chunein.",
+    errOverlapDates: "Do ya zyada date ranges aapas mein takra (overlap kar) rahe hain. Baraye meherbani tareekhein durust karein.",
+    futureDateWarning: "Hidayat: Ek ya zyada tareekhein aane wale waqt (future) ki hain. Aage ki tareekh par asli khoon confirm nahi hota — yeh natija sirf farzi (hypothetical) hai.",
     errEndBeforeStart: "Khoon band hone ki tareekh shuru hone ki tareekh se pehle nahi ho sakti.",
     errSingleTime: "Baraye meherbani shuru aur band dono ka waqt darj karein, ya dono khali chhorein.",
     errInvalidTime: "Waqt ka format durust nahi hai (HH:MM).",
