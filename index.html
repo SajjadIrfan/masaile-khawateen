@@ -1,5 +1,6 @@
 <!DOCTYPE html>
 <html lang="en" dir="ltr">
+
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -19,22 +20,27 @@
           document.documentElement.classList.add("pin-locked");
         }
       }
-    } catch (e) {}
+    } catch (e) { }
   </script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Noto+Nastaliq+Urdu:wght@400;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Noto+Nastaliq+Urdu:wght@400;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+    rel="stylesheet" />
   <link rel="stylesheet" href="styles.css" />
 </head>
+
 <body>
   <!-- Full-Screen Local Privacy PIN Lock Overlay -->
-  <div id="pin-lock-overlay" class="pin-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="pin-lock-title">
+  <div id="pin-lock-overlay" class="pin-overlay hidden" role="dialog" aria-modal="true"
+    aria-labelledby="pin-lock-title">
     <div class="pin-card">
       <div class="brand-icon" aria-hidden="true" style="margin:0 auto 0.75rem;">🔒</div>
       <h2 id="pin-lock-title"></h2>
       <p id="pin-lock-subtitle" class="hint-text"></p>
       <form id="pin-unlock-form" class="calc-form" novalidate>
-        <input type="password" id="pin-unlock-input" class="pin-input ltr-num" inputmode="numeric" maxlength="4" pattern="[0-9]{4}" autocomplete="off" aria-label="Enter 4-digit PIN" />
+        <input type="password" id="pin-unlock-input" class="pin-input ltr-num" inputmode="numeric" minlength="4"
+          maxlength="6" pattern="[0-9]{4,6}" autocomplete="off" aria-label="Enter 4 to 6 digit PIN" />
         <div id="pin-unlock-error" class="alert-error hidden" role="alert"></div>
         <button type="submit" class="btn btn-primary" id="btn-pin-unlock"></button>
       </form>
@@ -59,8 +65,15 @@
           <p id="app-subtitle" class="subtitle"></p>
         </div>
       </div>
-      <button id="mobile-menu-btn" class="mobile-menu-btn" aria-label="Menu" aria-expanded="false" aria-controls="sidebar-nav">☰</button>
+      <button id="mobile-menu-btn" class="mobile-menu-btn" aria-label="Menu" aria-expanded="false"
+        aria-controls="sidebar-nav">☰</button>
     </header>
+
+    <!-- Non-intrusive Service Worker Update Banner (Bug 13) -->
+    <div id="sw-update-banner" class="sw-update-banner hidden" role="status" aria-live="polite">
+      <span id="sw-update-text"></span>
+      <button type="button" class="btn btn-primary btn-sm" id="btn-sw-reload"></button>
+    </div>
 
     <div class="main-layout">
       <nav id="sidebar-nav" class="sidebar" aria-label="Primary Navigation">
@@ -176,6 +189,7 @@
                   <div class="form-group">
                     <label for="haiz-tuhr-habit" id="lbl-haiz-tuhr-habit"></label>
                     <input type="number" id="haiz-tuhr-habit" min="15" max="365" step="1" inputmode="numeric" />
+                    <small class="hint-text" id="haiz-maroofah-note" style="margin:0;"></small>
                   </div>
                 </div>
               </details>
@@ -218,7 +232,8 @@
               <p id="haiz-share-hint" class="hint-text hidden"></p>
               <div class="form-actions">
                 <button type="button" class="btn btn-secondary" id="btn-haiz-copy"></button>
-                <a class="btn btn-whatsapp disabled-link" id="btn-haiz-whatsapp" target="_blank" rel="noopener noreferrer" aria-disabled="true"></a>
+                <a class="btn btn-whatsapp disabled-link" id="btn-haiz-whatsapp" target="_blank"
+                  rel="noopener noreferrer" aria-disabled="true"></a>
               </div>
             </div>
           </div>
@@ -304,7 +319,8 @@
               <p id="nifas-share-hint" class="hint-text hidden"></p>
               <div class="form-actions">
                 <button type="button" class="btn btn-secondary" id="btn-nifas-copy"></button>
-                <a class="btn btn-whatsapp disabled-link" id="btn-nifas-whatsapp" target="_blank" rel="noopener noreferrer" aria-disabled="true"></a>
+                <a class="btn btn-whatsapp disabled-link" id="btn-nifas-whatsapp" target="_blank"
+                  rel="noopener noreferrer" aria-disabled="true"></a>
               </div>
             </div>
           </div>
@@ -355,6 +371,7 @@
                 <div class="form-group">
                   <label for="isqaat-habit" id="lbl-isqaat-habit"></label>
                   <input type="number" id="isqaat-habit" min="1" max="40" step="1" inputmode="numeric" />
+                  <small class="hint-text hidden" id="isqaat-habit-note" style="margin:0;"></small>
                 </div>
                 <div class="form-group">
                   <label for="isqaat-purity" id="lbl-isqaat-purity"></label>
@@ -405,7 +422,8 @@
               <p id="isqaat-share-hint" class="hint-text hidden"></p>
               <div class="form-actions">
                 <button type="button" class="btn btn-secondary" id="btn-isqaat-copy"></button>
-                <a class="btn btn-whatsapp disabled-link" id="btn-isqaat-whatsapp" target="_blank" rel="noopener noreferrer" aria-disabled="true"></a>
+                <a class="btn btn-whatsapp disabled-link" id="btn-isqaat-whatsapp" target="_blank"
+                  rel="noopener noreferrer" aria-disabled="true"></a>
               </div>
             </div>
           </div>
@@ -580,28 +598,30 @@
           <div class="card">
             <h2 id="pin-settings-title"></h2>
             <p class="hint-text" id="pin-settings-desc"></p>
-            <div id="pin-unsupported" class="alert-error hidden"></div>
+            <div id="pin-unsupported" class="alert-error hidden" role="alert"></div>
             <p id="pin-status-text" style="font-weight:600;margin-bottom:0.85rem;"></p>
 
             <form id="pin-settings-form" class="calc-form" novalidate>
               <div class="form-group hidden" id="pin-current-wrap">
                 <label for="pin-current" id="lbl-pin-current"></label>
-                <input type="password" id="pin-current" class="pin-input ltr-num" inputmode="numeric" maxlength="4" autocomplete="off" />
+                <input type="password" id="pin-current" class="pin-input ltr-num" inputmode="numeric" minlength="4"
+                  maxlength="6" pattern="[0-9]{4,6}" autocomplete="off" />
               </div>
               <div class="form-row">
                 <div class="form-group">
                   <label for="pin-new" id="lbl-pin-new"></label>
-                  <input type="password" id="pin-new" class="pin-input ltr-num" inputmode="numeric" maxlength="4" autocomplete="off" />
+                  <input type="password" id="pin-new" class="pin-input ltr-num" inputmode="numeric" minlength="4"
+                    maxlength="6" pattern="[0-9]{4,6}" autocomplete="off" />
                 </div>
                 <div class="form-group">
                   <label for="pin-confirm" id="lbl-pin-confirm"></label>
-                  <input type="password" id="pin-confirm" class="pin-input ltr-num" inputmode="numeric" maxlength="4" autocomplete="off" />
+                  <input type="password" id="pin-confirm" class="pin-input ltr-num" inputmode="numeric" minlength="4"
+                    maxlength="6" pattern="[0-9]{4,6}" autocomplete="off" />
                 </div>
               </div>
               <div id="pin-settings-error" class="alert-error hidden" role="alert"></div>
               <div class="form-actions">
-                <button type="submit" class="btn btn-primary" id="btn-pin-set"></button>
-                <button type="submit" class="btn btn-primary hidden" id="btn-pin-change"></button>
+                <button type="submit" class="btn btn-primary" id="btn-pin-submit"></button>
                 <button type="button" class="btn btn-secondary hidden" id="btn-pin-disable"></button>
               </div>
             </form>
@@ -654,18 +674,49 @@
   <script src="app.js"></script>
   <script>
     if ("serviceWorker" in navigator) {
-      var hadController = Boolean(navigator.serviceWorker.controller);
-      var refreshing = false;
+      window.__swWaiting = null;
+      var userRequestedReload = false;
+
+      function showSwUpdateBanner(waitingWorker) {
+        window.__swWaiting = waitingWorker;
+        var banner = document.getElementById("sw-update-banner");
+        if (banner) banner.classList.remove("hidden");
+      }
+
       navigator.serviceWorker.addEventListener("controllerchange", function () {
-        if (hadController && !refreshing) {
-          refreshing = true;
+        if (userRequestedReload) {
+          userRequestedReload = false;
           window.location.reload();
         }
       });
-      navigator.serviceWorker.register("./sw.js").catch(function (err) {
+
+      window.__triggerSwReload = function () {
+        if (window.__swWaiting) {
+          userRequestedReload = true;
+          window.__swWaiting.postMessage({ type: "SKIP_WAITING" });
+        } else {
+          window.location.reload();
+        }
+      };
+
+      navigator.serviceWorker.register("./sw.js").then(function (reg) {
+        if (reg.waiting && navigator.serviceWorker.controller) {
+          showSwUpdateBanner(reg.waiting);
+        }
+        reg.addEventListener("updatefound", function () {
+          var newWorker = reg.installing;
+          if (!newWorker) return;
+          newWorker.addEventListener("statechange", function () {
+            if (newWorker.state === "installed" && navigator.serviceWorker.controller) {
+              showSwUpdateBanner(newWorker);
+            }
+          });
+        });
+      }).catch(function (err) {
         console.warn("Service Worker registration failed:", err);
       });
     }
   </script>
 </body>
+
 </html>
