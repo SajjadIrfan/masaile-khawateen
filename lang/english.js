@@ -2,8 +2,8 @@
 
 window.ENGLISH = {
   app: {
-    title: "Hanafi Taharah Guide",
-    subtitle: "Offline Hanafi Fiqh guide for Haiz, Nifas, Isqaat, and Istihaza calculations.",
+    title: "TuhrTrack",
+    subtitle: "Offline Hanafi Fiqh guide for Haiz, Nifas, Isqaat, and Istihaza rulings.",
     referenceLabel: "Authentic Book (PDF):",
     referenceTitle: "Haddiya-e-Khawateen (Shaykh Muhammad Usman)",
     referenceUrl: "https://archive.org/details/HaddiyaEKhawateenByShaykhMuhammadUsman"
@@ -132,6 +132,8 @@ window.ENGLISH = {
     furtherCheckNeeded: "Based on your data, further scholarly verification is recommended.",
     errMissingDates: "Please enter both start and end dates.",
     errInvalidDate: "The entered date is not a valid calendar date.",
+    errOverlapDates: "Two or more entered date ranges overlap. Please check your dates and try again.",
+    futureDateWarning: "Warning: One or more dates are in the future. Future dates cannot confirm actual bleeding yet — this ruling is hypothetical only.",
     errEndBeforeStart: "End date cannot be earlier than start date.",
     errSingleTime: "Please enter both start and end times, or leave both blank.",
     errInvalidTime: "Invalid time format (use HH:MM).",
