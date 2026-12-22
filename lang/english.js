@@ -317,5 +317,19 @@ window.ENGLISH = {
   swUpdate: {
     bannerText: "Update available — reload to apply the latest version.",
     reloadBtn: "Reload"
+  },
+  voice: {
+    micBtn: "Voice Type",
+    stopBtn: "Stop Listening",
+    listening: "Listening... speak now",
+    langLabel: "Mic Language",
+    langEn: "English / Roman Urdu (en-IN)",
+    langUr: "Urdu (ur-PK)",
+    unsupported: "Voice typing is not supported in this browser/WebView. Manual typing works normally.",
+    errPermission: "Microphone permission was denied. Please allow microphone access in browser settings.",
+    errNetwork: "Voice typing requires internet connection. Manual typing works 100% offline.",
+    errNoSpeech: "No speech detected. Please try again.",
+    errGeneric: "Voice typing encountered an error. Please try again.",
+    maxLengthReached: "Maximum character limit reached for this field."
   }
 };
