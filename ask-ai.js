@@ -124,7 +124,7 @@ window.AskAIAnalyzer = (function () {
 
       // Guard: avoid matching "5" in "5 din" as day-only
       const afterSlice = lower.slice(mEnd, mEnd + 10);
-      if (m[33] && /^\s*(?:din|days?|roz|دن|روز)/i.test(afterSlice)) {
+      if (m[39] && /^\s*(?:din|days?|roz|دن|روز)/i.test(afterSlice)) {
         continue;
       }
 
@@ -149,27 +149,27 @@ window.AskAIAnalyzer = (function () {
         const d2 = parseInt(m[16], 10);
         let yr = lastYear;
         if (!hasBeforeWord && lastMonth >= 9 && mon1 <= 2) yr = lastYear + 1;
-        const start = resolveImplicitYear(d1, mon1, refDate, yr);
+        const start = makeValidDate(d1, mon1, yr);
         if (!start) continue;
         const endYr = mon2 < mon1 ? start.getFullYear() + 1 : start.getFullYear();
         const end = makeValidDate(d2, mon2, endYr);
         if (!end) continue;
         if (end < start) { reverseRangeError = true; continue; }
         lastMonth = end.getMonth(); lastYear = end.getFullYear();
-        rawMatches.push({ index: mStart, endIndex: mEnd, start, end, days: diffDays(start, end) + 1 });
+        rawMatches.push({ index: mStart, endIndex: mEnd, start, end, days: diffDays(start, end) + 1, implicitYear: true });
       } else if (m[17] && m[18] && m[19]) {
         const mon = MONTHS[m[17].toLowerCase()];
         const d1 = parseInt(m[18], 10);
         const d2 = parseInt(m[19], 10);
         let yr = lastYear;
         if (!hasBeforeWord && lastMonth >= 9 && mon <= 2) yr = lastYear + 1;
-        const start = resolveImplicitYear(d1, mon, refDate, yr);
+        const start = makeValidDate(d1, mon, yr);
         if (!start) continue;
         const end = makeValidDate(d2, mon, start.getFullYear());
         if (!end) continue;
         if (end < start) { reverseRangeError = true; continue; }
         lastMonth = end.getMonth(); lastYear = end.getFullYear();
-        rawMatches.push({ index: mStart, endIndex: mEnd, start, end, days: diffDays(start, end) + 1 });
+        rawMatches.push({ index: mStart, endIndex: mEnd, start, end, days: diffDays(start, end) + 1, implicitYear: true });
       } else if (m[20] && m[21] && m[22] && m[23]) {
         const d1 = parseDayToken(m[20]);
         const mon1 = MONTHS[m[21].toLowerCase()];
@@ -177,55 +177,55 @@ window.AskAIAnalyzer = (function () {
         const mon2 = MONTHS[m[23].toLowerCase()];
         let yr = lastYear;
         if (!hasBeforeWord && lastMonth >= 9 && mon1 <= 2) yr = lastYear + 1;
-        const start = resolveImplicitYear(d1, mon1, refDate, yr);
+        const start = makeValidDate(d1, mon1, yr);
         if (!start) continue;
         const endYr = mon2 < mon1 ? start.getFullYear() + 1 : start.getFullYear();
         const end = makeValidDate(d2, mon2, endYr);
         if (!end) continue;
         if (end < start) { reverseRangeError = true; continue; }
         lastMonth = end.getMonth(); lastYear = end.getFullYear();
-        rawMatches.push({ index: mStart, endIndex: mEnd, start, end, days: diffDays(start, end) + 1 });
+        rawMatches.push({ index: mStart, endIndex: mEnd, start, end, days: diffDays(start, end) + 1, implicitYear: true });
       } else if (m[24] && m[25] && m[26]) {
         const d1 = parseDayToken(m[24]);
         const d2 = parseDayToken(m[25]);
         const mon = MONTHS[m[26].toLowerCase()];
         let yr = lastYear;
         if (!hasBeforeWord && lastMonth >= 9 && mon <= 2) yr = lastYear + 1;
-        const start = resolveImplicitYear(d1, mon, refDate, yr);
+        const start = makeValidDate(d1, mon, yr);
         if (!start) continue;
         const end = makeValidDate(d2, mon, start.getFullYear());
         if (!end) continue;
         if (end < start) { reverseRangeError = true; continue; }
         lastMonth = end.getMonth(); lastYear = end.getFullYear();
-        rawMatches.push({ index: mStart, endIndex: mEnd, start, end, days: diffDays(start, end) + 1 });
+        rawMatches.push({ index: mStart, endIndex: mEnd, start, end, days: diffDays(start, end) + 1, implicitYear: true });
       } else if (m[27] && m[28] && m[29]) {
         const start = makeValidDate(parseInt(m[29], 10), parseInt(m[28], 10) - 1, parseInt(m[27], 10));
         if (!start) continue;
         lastMonth = start.getMonth(); lastYear = start.getFullYear();
-        rawMatches.push({ index: mStart, endIndex: mEnd, start, end: null, days: null });
+        rawMatches.push({ index: mStart, endIndex: mEnd, start, end: null, days: null, implicitYear: false });
       } else if (m[30] && m[31] && m[32]) {
         const start = makeValidDate(parseInt(m[30], 10), parseInt(m[31], 10) - 1, normalizeYear(m[32]));
         if (!start) continue;
         lastMonth = start.getMonth(); lastYear = start.getFullYear();
-        rawMatches.push({ index: mStart, endIndex: mEnd, start, end: null, days: null });
+        rawMatches.push({ index: mStart, endIndex: mEnd, start, end: null, days: null, implicitYear: false });
       } else if (m[33] && m[34]) {
         const mon = MONTHS[m[33].toLowerCase()];
         const d1 = parseInt(m[34], 10);
-        const start = m[35]
-          ? makeValidDate(d1, mon, normalizeYear(m[35]))
-          : resolveImplicitYear(d1, mon, refDate, !hasBeforeWord && lastMonth >= 9 && mon <= 2 ? lastYear + 1 : lastYear);
+        const explicitYr = Boolean(m[35]);
+        const yr = explicitYr ? normalizeYear(m[35]) : (!hasBeforeWord && lastMonth >= 9 && mon <= 2 ? lastYear + 1 : lastYear);
+        const start = makeValidDate(d1, mon, yr);
         if (!start) continue;
         lastMonth = start.getMonth(); lastYear = start.getFullYear();
-        rawMatches.push({ index: mStart, endIndex: mEnd, start, end: null, days: null });
+        rawMatches.push({ index: mStart, endIndex: mEnd, start, end: null, days: null, implicitYear: !explicitYr });
       } else if (m[36] && m[37]) {
         const d1 = parseDayToken(m[36]);
         const mon = MONTHS[m[37].toLowerCase()];
-        const start = m[38]
-          ? makeValidDate(d1, mon, normalizeYear(m[38]))
-          : resolveImplicitYear(d1, mon, refDate, !hasBeforeWord && lastMonth >= 9 && mon <= 2 ? lastYear + 1 : lastYear);
+        const explicitYr = Boolean(m[38]);
+        const yr = explicitYr ? normalizeYear(m[38]) : (!hasBeforeWord && lastMonth >= 9 && mon <= 2 ? lastYear + 1 : lastYear);
+        const start = makeValidDate(d1, mon, yr);
         if (!start) continue;
         lastMonth = start.getMonth(); lastYear = start.getFullYear();
-        rawMatches.push({ index: mStart, endIndex: mEnd, start, end: null, days: null });
+        rawMatches.push({ index: mStart, endIndex: mEnd, start, end: null, days: null, implicitYear: !explicitYr });
       } else if (m[39]) {
         const d1 = parseInt(m[39], 10);
         let mon = lastMonth !== -1 ? lastMonth : refDate.getMonth();
@@ -238,7 +238,28 @@ window.AskAIAnalyzer = (function () {
         }
         if (!start) continue;
         lastMonth = start.getMonth(); lastYear = start.getFullYear();
-        rawMatches.push({ index: mStart, endIndex: mEnd, start, end: null, days: null });
+        rawMatches.push({ index: mStart, endIndex: mEnd, start, end: null, days: null, implicitYear: true });
+      }
+    }
+
+    // Whole-sequence implicit year shift: if the latest implicit-year date lands >30 days
+    // in the future relative to refDate, shift ALL implicit-year matches back by 1 year together
+    // so December NEVER jumps before October!
+    const implicitMatches = rawMatches.filter((rm) => rm.implicitYear);
+    if (implicitMatches.length > 0) {
+      let maxImplicitDate = implicitMatches[0].end || implicitMatches[0].start;
+      for (let k = 1; k < implicitMatches.length; k++) {
+        const cand = implicitMatches[k].end || implicitMatches[k].start;
+        if (cand > maxImplicitDate) maxImplicitDate = cand;
+      }
+      if (diffDays(refDate, maxImplicitDate) > 30) {
+        for (let k = 0; k < implicitMatches.length; k++) {
+          const rm = implicitMatches[k];
+          rm.start = new Date(rm.start.getFullYear() - 1, rm.start.getMonth(), rm.start.getDate());
+          if (rm.end) {
+            rm.end = new Date(rm.end.getFullYear() - 1, rm.end.getMonth(), rm.end.getDate());
+          }
+        }
       }
     }
 
