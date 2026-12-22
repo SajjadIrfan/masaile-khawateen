@@ -204,8 +204,12 @@
               </div>
 
               <div class="form-group">
-                <label for="haiz-notes" id="lbl-haiz-notes"></label>
+                <div class="label-with-mic">
+                  <label for="haiz-notes" id="lbl-haiz-notes"></label>
+                  <button type="button" class="btn btn-secondary btn-sm btn-mic" data-mic-target="haiz-notes" data-mic-status="voice-status-haiz-notes" id="btn-mic-haiz-notes" aria-pressed="false"></button>
+                </div>
                 <textarea id="haiz-notes" rows="2" maxlength="500"></textarea>
+                <small class="voice-status hidden" id="voice-status-haiz-notes" aria-live="polite"></small>
               </div>
 
               <div id="haiz-error" class="alert-error hidden" role="alert"></div>
@@ -291,8 +295,12 @@
               </div>
 
               <div class="form-group">
-                <label for="nifas-notes" id="lbl-nifas-notes"></label>
+                <div class="label-with-mic">
+                  <label for="nifas-notes" id="lbl-nifas-notes"></label>
+                  <button type="button" class="btn btn-secondary btn-sm btn-mic" data-mic-target="nifas-notes" data-mic-status="voice-status-nifas-notes" id="btn-mic-nifas-notes" aria-pressed="false"></button>
+                </div>
                 <textarea id="nifas-notes" rows="2" maxlength="500"></textarea>
+                <small class="voice-status hidden" id="voice-status-nifas-notes" aria-live="polite"></small>
               </div>
 
               <div id="nifas-error" class="alert-error hidden" role="alert"></div>
@@ -394,8 +402,12 @@
               </div>
 
               <div class="form-group">
-                <label for="isqaat-notes" id="lbl-isqaat-notes"></label>
+                <div class="label-with-mic">
+                  <label for="isqaat-notes" id="lbl-isqaat-notes"></label>
+                  <button type="button" class="btn btn-secondary btn-sm btn-mic" data-mic-target="isqaat-notes" data-mic-status="voice-status-isqaat-notes" id="btn-mic-isqaat-notes" aria-pressed="false"></button>
+                </div>
                 <textarea id="isqaat-notes" rows="2" maxlength="500"></textarea>
+                <small class="voice-status hidden" id="voice-status-isqaat-notes" aria-live="polite"></small>
               </div>
 
               <div id="isqaat-error" class="alert-error hidden" role="alert"></div>
@@ -437,8 +449,18 @@
 
             <form id="ask-ai-form" class="calc-form" novalidate>
               <div class="form-group">
-                <label for="ask-ai-input" id="lbl-ask-ai-input"></label>
+                <div class="label-with-mic label-with-mic-wrap">
+                  <label for="ask-ai-input" id="lbl-ask-ai-input"></label>
+                  <div class="mic-controls">
+                    <select id="ask-ai-mic-lang" class="mic-lang-select" aria-label="Mic Language">
+                      <option value="en-IN" id="opt-mic-en"></option>
+                      <option value="ur-PK" id="opt-mic-ur"></option>
+                    </select>
+                    <button type="button" class="btn btn-secondary btn-sm btn-mic btn-mic-prominent" data-mic-target="ask-ai-input" data-mic-status="voice-status-ask-ai" id="btn-mic-ask-ai" aria-pressed="false"></button>
+                  </div>
+                </div>
                 <textarea id="ask-ai-input" rows="4" maxlength="1500"></textarea>
+                <small class="voice-status hidden" id="voice-status-ask-ai" aria-live="polite"></small>
               </div>
 
               <div id="ask-ai-error" class="alert-error hidden" role="alert"></div>
@@ -533,8 +555,12 @@
                   <small class="date-preview" id="bm-date-preview"></small>
                 </div>
                 <div class="form-group">
-                  <label for="bm-note" id="lbl-bm-note"></label>
+                  <div class="label-with-mic">
+                    <label for="bm-note" id="lbl-bm-note"></label>
+                    <button type="button" class="btn btn-secondary btn-sm btn-mic" data-mic-target="bm-note" data-mic-status="voice-status-bm-note" id="btn-mic-bm-note" aria-pressed="false"></button>
+                  </div>
                   <input type="text" id="bm-note" maxlength="200" required />
+                  <small class="voice-status hidden" id="voice-status-bm-note" aria-live="polite"></small>
                 </div>
               </div>
               <div id="bm-error" class="alert-error hidden" role="alert"></div>
