@@ -318,5 +318,19 @@ window.ROMAN_URDU = {
   swUpdate: {
     bannerText: "Naya update tayyar hai — reload karke naya version istemal karein.",
     reloadBtn: "Reload Karein"
+  },
+  voice: {
+    micBtn: "Bol Kar Likhein",
+    stopBtn: "Sunna Band Karein",
+    listening: "Sun raha hai... boliye",
+    langLabel: "Mic Zabaan",
+    langEn: "English / Roman Urdu (en-IN)",
+    langUr: "Urdu (ur-PK)",
+    unsupported: "Is browser/WebView mein voice typing dastiyab nahi hai. Aap manual typing istemal kar sakti hain.",
+    errPermission: "Microphone ki ijazat nahi mili. Browser settings mein mic allow karein.",
+    errNetwork: "Voice typing ke liye internet zaroori hai. Manual typing 100% offline kaam karti hai.",
+    errNoSpeech: "Koi awaaz nahi suni gayi. Dobara koshish karein.",
+    errGeneric: "Voice typing mein masla aaya. Dobara koshish karein.",
+    maxLengthReached: "Is khane ki maximum limit poori ho gayi hai."
   }
 };
