@@ -268,7 +268,7 @@ window.URDU = {
     namazTitle: "نماز اور روزے کا حکم",
     errEmpty: "براہ کرم پہلے اپنے مسئلے کی تفصیل لکھیں۔",
     errNoDates: "آپ کی تحریر میں کوئی تاریخ (مثلاً 6 oct، 16 nov یا 06-10-2026) نہیں ملی۔ براہ کرم تاریخیں اور دن ضرور لکھیں۔",
-    sampleText: "6 oct ko delivery hui 27 din khoon aaya phir band ho gaya phir 16 nov ko 2 din phir se spotting hui phir ruk gaya aur phir 2 se 4 december phir se khoon aaya phir ruk gaya phir 10 december ko phir se aaya"
+    sampleText: "6 اکتوبر کو ڈیلیوری ہوئی، 27 دن خون آیا پھر بند ہو گیا۔ پھر 16 نومبر کو 2 دن اسپاٹنگ ہوئی پھر رک گیا۔ پھر 2 سے 4 دسمبر خون آیا اور رک گیا۔ پھر 10 دسمبر کو دوبارہ آیا۔"
   },
   pin: {
     title: "مقامی پرائیویسی پن لاک (4 تا 6 ہندسے)",
@@ -317,5 +317,19 @@ window.URDU = {
   swUpdate: {
     bannerText: "نیا اپ ڈیٹ دستیاب ہے — نئے ورژن کے لیے ری لوڈ کریں۔",
     reloadBtn: "ری لوڈ کریں"
+  },
+  voice: {
+    micBtn: "بول کر لکھیں",
+    stopBtn: "سننا بند کریں",
+    listening: "سن رہا ہے... بولیں",
+    langLabel: "مائک زبان",
+    langEn: "English / Roman Urdu (en-IN)",
+    langUr: "اردو (ur-PK)",
+    unsupported: "اس براؤزر/ایپ میں وائس ٹائپنگ دستیاب نہیں ہے۔ آپ ہاتھ سے لکھ سکتی ہیں۔",
+    errPermission: "مائیکروفون کی اجازت نہیں ملی۔ براؤزر سیٹنگز میں مائک کی اجازت دیں۔",
+    errNetwork: "وائس ٹائپنگ کے لیے انٹرنیٹ ضروری ہے۔ ہاتھ سے لکھنا 100% آف لائن کام کرتا ہے۔",
+    errNoSpeech: "کوئی آواز نہیں سنی گئی۔ دوبارہ کوشش کریں۔",
+    errGeneric: "وائس ٹائپنگ میں مسئلہ آیا۔ دوبارہ کوشش کریں۔",
+    maxLengthReached: "اس خانے کی زیادہ سے زیادہ حد پوری ہو گئی ہے۔"
   }
 };
