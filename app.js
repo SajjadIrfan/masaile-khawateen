@@ -10,6 +10,9 @@
   const MAX_BACKUP_BYTES = 2 * 1024 * 1024;
 
   let pendingBackupData = null;
+  let activeRecognition = null;
+  let activeMicBtn = null;
+  let activeMicStatus = null;
 
   let settings = loadSettings();
   let T = getActiveDict();
@@ -41,6 +44,13 @@
       .replace(/>/g, "&gt;")
       .replace(/"/g, "&quot;")
       .replace(/'/g, "&#39;");
+  }
+
+  function formatWithLtrDates(str) {
+    return escapeHtml(str).replace(
+      /\b(\d{2}-\d{2}-\d{4}|\d{4}-\d{2}-\d{2})\b/g,
+      '<span class="ltr-num">$1</span>'
+    );
   }
 
   function safeGetJSON(key, fallback) {
@@ -388,6 +398,19 @@
     document.getElementById("btn-backup-replace").textContent = T.backup.replaceBtn;
     document.getElementById("btn-backup-cancel").textContent = T.backup.cancelBtn;
 
+    // Voice Auto-Type labels
+    document.getElementById("opt-mic-en").textContent = T.voice.langEn;
+    document.getElementById("opt-mic-ur").textContent = T.voice.langUr;
+    document.getElementById("ask-ai-mic-lang").setAttribute("aria-label", T.voice.langLabel);
+    document.getElementById("ask-ai-mic-lang").value = settings.language === "ur" ? "ur-PK" : "en-IN";
+    document.querySelectorAll(".btn-mic").forEach((btn) => {
+      const isListening = btn === activeMicBtn;
+      const lbl = isListening ? T.voice.stopBtn : T.voice.micBtn;
+      btn.textContent = isListening ? `⏹ ${lbl}` : `🎤 ${lbl}`;
+      btn.setAttribute("aria-label", lbl);
+      btn.setAttribute("aria-pressed", String(isListening));
+    });
+
     // Refresh live previews
     ["haiz-start", "haiz-end", "haiz-prev-start", "haiz-prev-end", "nifas-start", "nifas-end", "isqaat-start", "isqaat-end", "bm-date"].forEach((id) => {
       updateDatePreview(id, `${id}-preview`);
@@ -405,6 +428,7 @@
 
     document.getElementById("sidebar-nav").classList.remove("open");
     document.getElementById("mobile-menu-btn").setAttribute("aria-expanded", "false");
+    stopActiveDictation();
 
     if (viewName === "calendar") renderCalendar();
     if (viewName === "history") renderHistory();
@@ -1341,17 +1365,17 @@
         return;
       }
 
-      document.getElementById("ask-ai-summary-text").textContent = out.summary;
+      document.getElementById("ask-ai-summary-text").innerHTML = formatWithLtrDates(out.summary);
       document.getElementById("ask-ai-namaz-text").textContent = out.namazNote;
       document.getElementById("ask-ai-episodes-list").innerHTML = out.episodes
         .map(
           (ep) => `
         <div class="faq-item">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;flex-wrap:wrap;margin-bottom:0.4rem;">
-            <h4 style="margin:0;">${escapeHtml(ep.title)}</h4>
+            <h4 style="margin:0;">${formatWithLtrDates(ep.title)}</h4>
             <span class="legend-badge ${escapeHtml(ep.badgeClass)}">${escapeHtml(ep.badge)}</span>
           </div>
-          <p>${escapeHtml(ep.explanation)}</p>
+          <p>${formatWithLtrDates(ep.explanation)}</p>
         </div>
       `
         )
@@ -1388,6 +1412,166 @@
     document.getElementById("btn-backup-merge").addEventListener("click", () => applyPendingBackup("merge"));
     document.getElementById("btn-backup-replace").addEventListener("click", () => applyPendingBackup("replace"));
     document.getElementById("btn-backup-cancel").addEventListener("click", clearPendingBackup);
+
+    // Stop active voice dictation on any form submit/reset or clear
+    document.querySelectorAll("form").forEach((fm) => {
+      fm.addEventListener("submit", stopActiveDictation);
+    });
+    ["btn-haiz-reset", "btn-nifas-reset", "btn-isqaat-reset", "btn-ask-ai-clear"].forEach((id) => {
+      const el = document.getElementById(id);
+      if (el) el.addEventListener("click", stopActiveDictation);
+    });
+
+    setupVoiceDictation();
+  }
+
+  function getSpeechRecognitionCtor() {
+    return window.SpeechRecognition || window.webkitSpeechRecognition || null;
+  }
+
+  function stopActiveDictation() {
+    if (activeRecognition) {
+      try { activeRecognition.stop(); } catch (e) {}
+      activeRecognition = null;
+    }
+    if (activeMicBtn) {
+      activeMicBtn.classList.remove("listening");
+      activeMicBtn.textContent = `🎤 ${T.voice.micBtn}`;
+      activeMicBtn.setAttribute("aria-label", T.voice.micBtn);
+      activeMicBtn.setAttribute("aria-pressed", "false");
+      activeMicBtn = null;
+    }
+    if (activeMicStatus) {
+      activeMicStatus.classList.add("hidden");
+      activeMicStatus.classList.remove("error");
+      activeMicStatus.textContent = "";
+      activeMicStatus = null;
+    }
+  }
+
+  function appendSpeechWithLimit(inputEl, transcript) {
+    const clean = String(transcript || "").trim();
+    if (!clean) return { appended: false, truncated: false };
+    const existing = inputEl.value;
+    const sep = existing && !/\s$/.test(existing) ? " " : "";
+    const maxLen = inputEl.maxLength > 0 ? inputEl.maxLength : Infinity;
+    const combined = existing + sep + clean;
+    if (combined.length > maxLen) {
+      inputEl.value = combined.slice(0, maxLen);
+      return { appended: true, truncated: true };
+    }
+    inputEl.value = combined;
+    return { appended: true, truncated: false };
+  }
+
+  function setupVoiceDictation() {
+    const Ctor = getSpeechRecognitionCtor();
+    const micBtns = document.querySelectorAll(".btn-mic");
+    const langSelect = document.getElementById("ask-ai-mic-lang");
+    if (!Ctor) {
+      micBtns.forEach((btn) => {
+        btn.classList.add("hidden");
+        btn.title = T.voice.unsupported;
+      });
+      if (langSelect) langSelect.classList.add("hidden");
+      return;
+    }
+
+    micBtns.forEach((btn) => {
+      btn.addEventListener("click", () => {
+        if (activeMicBtn === btn) {
+          stopActiveDictation();
+          return;
+        }
+        stopActiveDictation();
+
+        const targetId = btn.getAttribute("data-mic-target");
+        const statusId = btn.getAttribute("data-mic-status");
+        const inputEl = document.getElementById(targetId);
+        const statusEl = document.getElementById(statusId);
+        if (!inputEl) return;
+
+        // Safe language mapping: only en-IN (Latin script) or ur-PK (Urdu script)
+        let micLang = settings.language === "ur" ? "ur-PK" : "en-IN";
+        if (targetId === "ask-ai-input" && langSelect) {
+          micLang = langSelect.value === "ur-PK" ? "ur-PK" : "en-IN";
+        }
+
+        const rec = new Ctor();
+        rec.lang = micLang;
+        rec.interimResults = true;
+        rec.continuous = true;
+
+        activeRecognition = rec;
+        activeMicBtn = btn;
+        activeMicStatus = statusEl;
+
+        btn.classList.add("listening");
+        btn.textContent = `⏹ ${T.voice.stopBtn}`;
+        btn.setAttribute("aria-label", T.voice.stopBtn);
+        btn.setAttribute("aria-pressed", "true");
+        if (statusEl) {
+          statusEl.classList.remove("hidden", "error");
+          statusEl.textContent = T.voice.listening;
+        }
+
+        rec.onresult = (ev) => {
+          let finalText = "";
+          let interimText = "";
+          for (let i = ev.resultIndex; i < ev.results.length; i++) {
+            const res = ev.results[i];
+            if (!res || !res[0]) continue;
+            if (res.isFinal) finalText += res[0].transcript + " ";
+            else interimText += res[0].transcript;
+          }
+          if (finalText.trim()) {
+            const out = appendSpeechWithLimit(inputEl, finalText);
+            if (out.truncated && statusEl) {
+              statusEl.classList.add("error");
+              statusEl.textContent = T.voice.maxLengthReached;
+              stopActiveDictation();
+              showToast(T.voice.maxLengthReached);
+              return;
+            }
+          }
+          if (statusEl) {
+            statusEl.classList.remove("error");
+            statusEl.textContent = interimText.trim()
+              ? `${T.voice.listening} — ${interimText.trim()}`
+              : T.voice.listening;
+          }
+        };
+
+        rec.onerror = (ev) => {
+          const code = ev && ev.error ? ev.error : "";
+          let msg = T.voice.errGeneric;
+          if (code === "not-allowed" || code === "service-not-allowed") msg = T.voice.errPermission;
+          else if (code === "network") msg = T.voice.errNetwork;
+          else if (code === "no-speech") msg = T.voice.errNoSpeech;
+          const sEl = statusEl;
+          stopActiveDictation();
+          if (sEl) {
+            sEl.classList.remove("hidden");
+            sEl.classList.add("error");
+            sEl.textContent = msg;
+          }
+          showToast(msg);
+        };
+
+        rec.onend = () => {
+          if (activeRecognition === rec) {
+            stopActiveDictation();
+          }
+        };
+
+        try {
+          rec.start();
+        } catch (err) {
+          stopActiveDictation();
+          showToast(T.voice.errGeneric);
+        }
+      });
+    });
   }
 
   function hasWebCrypto() {
@@ -1597,6 +1781,7 @@
 
   function checkInitialPinLock() {
     if (hasWebCrypto() && loadPinRecord()) {
+      stopActiveDictation();
       document.documentElement.classList.add("pin-locked");
       document.getElementById("pin-lock-overlay").classList.remove("hidden");
     } else {
