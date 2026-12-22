@@ -103,15 +103,22 @@ input[type="number"] {
 }
 
 .brand-icon {
-  width: 40px;
-  height: 40px;
+  width: 42px;
+  height: 42px;
   flex-shrink: 0;
   border-radius: 10px;
+  overflow: hidden;
+  padding: 0;
   background: var(--primary);
-  color: #fff;
   display: grid;
   place-items: center;
-  font-size: 1.3rem;
+}
+
+.brand-icon-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
 }
 
 .top-header h1 {
