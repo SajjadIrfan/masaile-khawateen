@@ -853,3 +853,74 @@ input[type="number"] {
   flex-wrap: wrap;
   font-size: 0.9rem;
 }
+
+/* Voice Auto-Type (Dictation) Controls */
+.label-with-mic {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.mic-controls {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  flex-wrap: wrap;
+}
+
+.mic-lang-select {
+  padding: 0.35rem 0.5rem;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  font-family: inherit;
+  font-size: 0.8rem;
+  background: #fff;
+  color: var(--text);
+  max-width: 175px;
+}
+
+.btn-mic {
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+
+.btn-mic-prominent {
+  border-color: var(--primary);
+  color: var(--primary);
+}
+
+.btn-mic.listening {
+  background: #dc2626;
+  border-color: #dc2626;
+  color: #fff;
+  animation: micPulse 1.2s ease-in-out infinite;
+}
+
+@keyframes micPulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.72; }
+}
+
+.voice-status {
+  font-size: 0.82rem;
+  color: var(--primary);
+  min-height: 1.1em;
+}
+
+.voice-status.error {
+  color: var(--danger);
+}
+
+@media (max-width: 420px) {
+  .mic-controls {
+    width: 100%;
+  }
+  .mic-lang-select {
+    flex: 1;
+    max-width: none;
+  }
+}
