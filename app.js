@@ -171,6 +171,8 @@
   function bindStaticText() {
     document.getElementById("app-title").textContent = T.app.title;
     document.getElementById("app-subtitle").textContent = T.app.subtitle;
+    document.getElementById("splash-subtitle").textContent = T.app.subtitle;
+    document.getElementById("splash-pill").textContent = T.splash.pill;
     document.getElementById("sw-update-text").textContent = T.swUpdate.bannerText;
     document.getElementById("btn-sw-reload").textContent = T.swUpdate.reloadBtn;
 
@@ -191,15 +193,42 @@
     // Home
     document.getElementById("home-welcome-title").textContent = T.home.welcomeTitle;
     document.getElementById("home-welcome-desc").textContent = T.home.welcomeDesc;
+    document.getElementById("btn-home-cta").textContent = T.home.heroCta;
     document.getElementById("home-quick-start").textContent = T.home.quickStart;
     document.getElementById("home-haiz-title").textContent = T.nav.haiz;
     document.getElementById("home-haiz-desc").textContent = T.home.haizCardDesc;
     document.getElementById("home-nifas-title").textContent = T.nav.nifas;
     document.getElementById("home-nifas-desc").textContent = T.home.nifasCardDesc;
+    document.getElementById("home-isqaat-title").textContent = T.nav.isqaat;
+    document.getElementById("home-isqaat-desc").textContent = T.home.isqaatCardDesc;
+    document.getElementById("home-masla-title").textContent = T.nav.askAi;
+    document.getElementById("home-masla-desc").textContent = T.home.maslaCardDesc;
     document.getElementById("home-istihaza-title").textContent = T.nav.istihaza;
     document.getElementById("home-istihaza-desc").textContent = T.home.istihazaCardDesc;
     document.getElementById("home-note-title").textContent = T.home.importantNoteTitle;
     document.getElementById("home-note-text").textContent = T.home.importantNoteText;
+
+    // Segmented Calculator Pill Switchers
+    ["haiz", "nifas", "isqaat"].forEach((ctx) => {
+      document.getElementById(`pill-${ctx}-haiz`).textContent = T.history.typeHaiz;
+      document.getElementById(`pill-${ctx}-nifas`).textContent = T.history.typeNifas;
+      document.getElementById(`pill-${ctx}-isqaat`).textContent = T.history.typeIsqaat;
+    });
+
+    // Mobile Bottom Nav & More Drawer
+    document.getElementById("bnav-lbl-home").textContent = T.nav.home;
+    document.getElementById("bnav-lbl-calc").textContent = T.nav.calcShort;
+    document.getElementById("bnav-lbl-calendar").textContent = T.nav.calendar;
+    document.getElementById("bnav-lbl-masla").textContent = T.nav.maslaShort;
+    document.getElementById("bnav-lbl-more").textContent = T.nav.more;
+    document.getElementById("more-nifas").textContent = T.nav.nifas;
+    document.getElementById("more-isqaat").textContent = T.nav.isqaat;
+    document.getElementById("more-istihaza").textContent = T.nav.istihaza;
+    document.getElementById("more-masail").textContent = T.nav.masail;
+    document.getElementById("more-history").textContent = T.nav.history;
+    document.getElementById("more-bookmarks").textContent = T.nav.bookmarks;
+    document.getElementById("more-settings").textContent = T.nav.settings;
+    document.getElementById("more-help").textContent = T.nav.help;
 
     // Haiz Form
     document.getElementById("haiz-title").textContent = T.nav.haiz;
@@ -420,14 +449,21 @@
   function switchView(viewName) {
     document.querySelectorAll(".view").forEach((v) => v.classList.remove("active"));
     document.querySelectorAll(".nav-item").forEach((n) => n.classList.remove("active"));
+    document.querySelectorAll(".bottom-nav-btn").forEach((b) => b.classList.remove("active"));
 
     const target = document.getElementById(`view-${viewName}`);
     const navBtn = document.querySelector(`.nav-item[data-view="${viewName}"]`);
     if (target) target.classList.add("active");
     if (navBtn) navBtn.classList.add("active");
 
+    const bnavMap = { home: "bnav-home", haiz: "bnav-calc", nifas: "bnav-calc", isqaat: "bnav-calc", calendar: "bnav-calendar", "ask-ai": "bnav-masla" };
+    const activeBnav = document.getElementById(bnavMap[viewName] || "bnav-more");
+    if (activeBnav) activeBnav.classList.add("active");
+
     document.getElementById("sidebar-nav").classList.remove("open");
     document.getElementById("mobile-menu-btn").setAttribute("aria-expanded", "false");
+    document.getElementById("mobile-more-drawer").classList.add("hidden");
+    document.getElementById("bnav-more").setAttribute("aria-expanded", "false");
     stopActiveDictation();
 
     if (viewName === "calendar") renderCalendar();
@@ -1033,18 +1069,33 @@
       document.getElementById("mobile-menu-btn").setAttribute("aria-expanded", String(open));
     });
 
-    document.querySelectorAll(".nav-item").forEach((btn) => {
+    document.querySelectorAll(".nav-item, .bottom-nav-btn[data-view]").forEach((btn) => {
       btn.addEventListener("click", () => switchView(btn.dataset.view));
     });
 
-    document.querySelectorAll(".action-card").forEach((card) => {
-      card.addEventListener("click", () => switchView(card.dataset.goto));
-      card.addEventListener("keydown", (e) => {
-        if (e.key === "Enter" || e.key === " ") {
-          e.preventDefault();
-          switchView(card.dataset.goto);
-        }
-      });
+    document.querySelectorAll("[data-goto]").forEach((el) => {
+      el.addEventListener("click", () => switchView(el.dataset.goto));
+      if (el.classList.contains("action-card")) {
+        el.addEventListener("keydown", (e) => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            switchView(el.dataset.goto);
+          }
+        });
+      }
+    });
+
+    const moreDrawer = document.getElementById("mobile-more-drawer");
+    const moreBtn = document.getElementById("bnav-more");
+    moreBtn.addEventListener("click", () => {
+      const hidden = moreDrawer.classList.toggle("hidden");
+      moreBtn.setAttribute("aria-expanded", String(!hidden));
+    });
+    moreDrawer.addEventListener("click", (e) => {
+      if (e.target === moreDrawer) {
+        moreDrawer.classList.add("hidden");
+        moreBtn.setAttribute("aria-expanded", "false");
+      }
     });
 
     ["haiz-start", "haiz-end", "haiz-prev-start", "haiz-prev-end", "nifas-start", "nifas-end", "isqaat-start", "isqaat-end", "bm-date"].forEach((id) => {
@@ -1389,6 +1440,8 @@
       if (e.key === "Escape") {
         document.getElementById("sidebar-nav").classList.remove("open");
         document.getElementById("mobile-menu-btn").setAttribute("aria-expanded", "false");
+        document.getElementById("mobile-more-drawer").classList.add("hidden");
+        document.getElementById("bnav-more").setAttribute("aria-expanded", "false");
         document.getElementById("cal-day-detail").classList.add("hidden");
       }
     });
@@ -1987,6 +2040,32 @@
     showToast(T.backup.toastImported);
   }
 
+  function initSplash() {
+    const splash = document.getElementById("app-splash");
+    if (!splash) return;
+    const reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    let alreadyShown = false;
+    try { alreadyShown = sessionStorage.getItem("tuhrtrack_splash_shown") === "1"; } catch (e) {}
+    if (reduced || alreadyShown) {
+      splash.classList.add("hidden");
+      return;
+    }
+
+    try { sessionStorage.setItem("tuhrtrack_splash_shown", "1"); } catch (e) {}
+    splash.classList.remove("hidden");
+
+    let dismissed = false;
+    function dismissSplash() {
+      if (dismissed) return;
+      dismissed = true;
+      splash.classList.add("splash-exit");
+      setTimeout(() => splash.classList.add("hidden"), 350);
+    }
+
+    splash.addEventListener("click", dismissSplash);
+    setTimeout(dismissSplash, 1700);
+  }
+
   applySettings();
   bindStaticText();
   ["haiz", "nifas", "isqaat"].forEach((prefix) => {
@@ -1996,4 +2075,5 @@
   syncIsqaatBounds();
   setupEvents();
   checkInitialPinLock();
+  initSplash();
 })();
