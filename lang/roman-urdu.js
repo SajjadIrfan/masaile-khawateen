@@ -13,7 +13,7 @@ window.ROMAN_URDU = {
     home: "Shuruat",
     haiz: "Haiz Calculator",
     nifas: "Nifas Calculator",
-    isqaat: "Isqaat Calculator",
+    isqaat: "Isqaat (Miscarriage)",
     istihaza: "Istihaza",
     masail: "Hanafi Masail",
     calendar: "Tareekhon Ka Calendar",
@@ -21,14 +21,20 @@ window.ROMAN_URDU = {
     bookmarks: "Bookmarks (Tareekhein)",
     settings: "Settings",
     help: "Madad",
-    askAi: "Masla Checker (Dates Se)"
+    askAi: "Tafseeli Hisaab",
+    calcShort: "Calculator",
+    maslaShort: "Tafseeli",
+    more: "Mazeed"
   },
   home: {
     welcomeTitle: "Khush Aamdeed",
     welcomeDesc: "Yeh application Hanafi fiqh ke mutabiq Haiz, Nifas aur Istihaza ke dino ka hisaab lagane ke liye banayi gayi hai. Tamam maloomat aasaan Roman Urdu mein di gayi hain.",
+    heroCta: "Haiz Calculator Shuru Karein",
     quickStart: "Fori Hisaab Shuru Karein",
     haizCardDesc: "Mahwari (Haiz) ke shuru aur band hone ki tareekh se sharai hisaab karein.",
     nifasCardDesc: "Wiladat (bachay ki paidaish) ke baad aane wale khoon ka hisaab karein.",
+    isqaatCardDesc: "Miscarriage (isqaat) ke baad aane wale khoon ka sharai hisaab karein.",
+    maslaCardDesc: "Apne masle ki tareekhein likh kar ya bol kar ibtidai hukm dekhein.",
     istihazaCardDesc: "Bimari ke khoon (Istihaza) aur namaz/roze ke ahkam samjhein.",
     importantNoteTitle: "Zaroori Hidayat",
     importantNoteText: "Yeh calculator aam Hanafi usoolon par mabni hai. Agar aapka masla pechida ho to kisi mustanad Mufti ya Aalim-e-Deen se zaroor rujoo karein."
@@ -59,7 +65,7 @@ window.ROMAN_URDU = {
     ramadanOverridePlaceholder: "Maslan: 3"
   },
   isqaatForm: {
-    title: "Isqaat / Hamal Calculator",
+    title: "Isqaat (Miscarriage) Calculator",
     desc: "Miscarriage (isqaat) ke baad aane wale khoon ka Hanafi fiqh ke mutabiq hisaab. Aaza (limbs) ki halat chunna zaroori hai.",
     limbLabel: "Aaza / Banawat Ki Halat (Zaroori)",
     limbSelectPrompt: "Halat chunein...",
@@ -256,8 +262,8 @@ window.ROMAN_URDU = {
     bookNote: "Mazeed tafseel ke liye aap neeche di gayi kitab ka mutala kar sakti hain:"
   },
   askAi: {
-    title: "Masla Checker (Dates Se)",
-    desc: "Apne masle ki poori tafseel (tareekhein, kitne din khoon aaya, delivery waghera) sada Roman Urdu mein likhein. Yeh offline rule-based analyzer hai (koi external AI nahi) jo Hanafi fiqh ke mutabiq har marhale ka ibtidai hukm batayega.",
+    title: "Tafseeli Hisaab",
+    desc: "Apne masle ke muta'addid marahil aur paaki ki tareekhein likh kar ya bol kar (offline typing + voice auto-type) ibtidai Hanafi sharai hisaab hasil karein.",
     inputLabel: "Apna Masla Yahan Likhein",
     inputPlaceholder: "Misal: 6 oct ko delivery hui, 27 din khoon aaya phir band ho gaya, phir 16 nov ko 2 din spotting hui...",
     exampleBtn: "Misal Bharain",
@@ -332,5 +338,8 @@ window.ROMAN_URDU = {
     errNoSpeech: "Koi awaaz nahi suni gayi. Dobara koshish karein.",
     errGeneric: "Voice typing mein masla aaya. Dobara koshish karein.",
     maxLengthReached: "Is khane ki maximum limit poori ho gayi hai."
+  },
+  splash: {
+    pill: "100% Private · Offline"
   }
 };
