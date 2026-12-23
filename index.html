@@ -31,6 +31,41 @@
 </head>
 
 <body>
+  <!-- Cinematic Animated Startup Splash Screen -->
+  <div id="app-splash" class="app-splash hidden" role="dialog" aria-label="TuhrTrack">
+    <div class="splash-aurora">
+      <div class="splash-orb splash-orb-emerald"></div>
+      <div class="splash-orb splash-orb-gold"></div>
+    </div>
+    <div class="splash-motes" aria-hidden="true">
+      <span class="mote m1"></span><span class="mote m2"></span><span class="mote m3"></span>
+      <span class="mote m4"></span><span class="mote m5"></span><span class="mote m6"></span>
+      <span class="mote m7"></span><span class="mote m8"></span><span class="mote m9"></span>
+    </div>
+    <div class="splash-center">
+      <div class="splash-mandala-wrap" aria-hidden="true">
+        <svg class="splash-mandala" viewBox="0 0 200 200" width="210" height="210">
+          <circle class="mandala-ring" cx="100" cy="100" r="88" />
+          <circle class="mandala-ring mandala-ring-2" cx="100" cy="100" r="72" />
+          <rect class="mandala-star" x="48" y="48" width="104" height="104" />
+          <rect class="mandala-star mandala-star-2" x="48" y="48" width="104" height="104" transform="rotate(45 100 100)" />
+        </svg>
+      </div>
+      <div class="splash-halo splash-halo-1" aria-hidden="true"></div>
+      <div class="splash-halo splash-halo-2" aria-hidden="true"></div>
+      <div class="splash-emblem">
+        <img src="./icons/icon-192.png" alt="" width="88" height="88" />
+      </div>
+      <h2 class="splash-wordmark" id="splash-wordmark">TuhrTrack</h2>
+      <div class="splash-hairline" aria-hidden="true"></div>
+      <p class="splash-subtitle" id="splash-subtitle"></p>
+      <span class="splash-pill" id="splash-pill"></span>
+    </div>
+    <div class="splash-progress-track" aria-hidden="true">
+      <div class="splash-progress-bar"></div>
+    </div>
+  </div>
+
   <!-- Full-Screen Local Privacy PIN Lock Overlay -->
   <div id="pin-lock-overlay" class="pin-overlay hidden" role="dialog" aria-modal="true"
     aria-labelledby="pin-lock-title">
@@ -94,19 +129,43 @@
           <div class="card hero-card">
             <h2 id="home-welcome-title"></h2>
             <p id="home-welcome-desc"></p>
+            <button type="button" class="btn hero-cta-btn" data-goto="haiz" id="btn-home-cta"></button>
           </div>
 
           <h3 id="home-quick-start" class="section-heading"></h3>
           <div class="card-grid">
             <div class="card action-card" data-goto="haiz" role="button" tabindex="0">
+              <div class="action-icon badge-haiz" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="3"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
+              </div>
               <h4 id="home-haiz-title"></h4>
               <p id="home-haiz-desc"></p>
             </div>
             <div class="card action-card" data-goto="nifas" role="button" tabindex="0">
+              <div class="action-icon badge-nifas" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z"/><path d="M12 7v5l3 3"/></svg>
+              </div>
               <h4 id="home-nifas-title"></h4>
               <p id="home-nifas-desc"></p>
             </div>
+            <div class="card action-card" data-goto="isqaat" role="button" tabindex="0">
+              <div class="action-icon badge-purity" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v18M3 12h18"/></svg>
+              </div>
+              <h4 id="home-isqaat-title"></h4>
+              <p id="home-isqaat-desc"></p>
+            </div>
+            <div class="card action-card" data-goto="ask-ai" role="button" tabindex="0">
+              <div class="action-icon badge-istihaza" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+              </div>
+              <h4 id="home-masla-title"></h4>
+              <p id="home-masla-desc"></p>
+            </div>
             <div class="card action-card" data-goto="istihaza" role="button" tabindex="0">
+              <div class="action-icon badge-istihaza" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+              </div>
               <h4 id="home-istihaza-title"></h4>
               <p id="home-istihaza-desc"></p>
             </div>
@@ -120,6 +179,11 @@
 
         <!-- VIEW: HAIZ CALCULATOR -->
         <section id="view-haiz" class="view">
+          <div class="calc-pill-bar" role="tablist" aria-label="Calculators">
+            <button type="button" class="calc-pill-btn active" data-goto="haiz" id="pill-haiz-haiz"></button>
+            <button type="button" class="calc-pill-btn" data-goto="nifas" id="pill-haiz-nifas"></button>
+            <button type="button" class="calc-pill-btn" data-goto="isqaat" id="pill-haiz-isqaat"></button>
+          </div>
           <div class="card">
             <h2 id="haiz-title"></h2>
             <p class="hint-text" id="haiz-date-hint"></p>
@@ -239,6 +303,11 @@
 
         <!-- VIEW: NIFAS CALCULATOR -->
         <section id="view-nifas" class="view">
+          <div class="calc-pill-bar" role="tablist" aria-label="Calculators">
+            <button type="button" class="calc-pill-btn" data-goto="haiz" id="pill-nifas-haiz"></button>
+            <button type="button" class="calc-pill-btn active" data-goto="nifas" id="pill-nifas-nifas"></button>
+            <button type="button" class="calc-pill-btn" data-goto="isqaat" id="pill-nifas-isqaat"></button>
+          </div>
           <div class="card">
             <h2 id="nifas-title"></h2>
             <p class="hint-text" id="nifas-date-hint"></p>
@@ -330,6 +399,11 @@
 
         <!-- VIEW: ISQAAT CALCULATOR -->
         <section id="view-isqaat" class="view">
+          <div class="calc-pill-bar" role="tablist" aria-label="Calculators">
+            <button type="button" class="calc-pill-btn" data-goto="haiz" id="pill-isqaat-haiz"></button>
+            <button type="button" class="calc-pill-btn" data-goto="nifas" id="pill-isqaat-nifas"></button>
+            <button type="button" class="calc-pill-btn active" data-goto="isqaat" id="pill-isqaat-isqaat"></button>
+          </div>
           <div class="card">
             <h2 id="isqaat-title"></h2>
             <p class="hint-text" id="isqaat-desc"></p>
@@ -683,6 +757,44 @@
           </div>
         </section>
       </main>
+    </div>
+
+    <!-- Mobile Frosted-Glass Bottom Navigation (<=768px) -->
+    <nav id="mobile-bottom-nav" class="mobile-bottom-nav" aria-label="Mobile Navigation">
+      <button type="button" class="bottom-nav-btn active" data-view="home" id="bnav-home">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 10.5 12 3l9 7.5V21a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>
+        <span id="bnav-lbl-home"></span>
+      </button>
+      <button type="button" class="bottom-nav-btn" data-view="haiz" id="bnav-calc">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="2" width="16" height="20" rx="2"/><path d="M8 6h8M8 10h2M14 10h2M8 14h2M14 14h2M8 18h2M14 18h2"/></svg>
+        <span id="bnav-lbl-calc"></span>
+      </button>
+      <button type="button" class="bottom-nav-btn" data-view="calendar" id="bnav-calendar">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
+        <span id="bnav-lbl-calendar"></span>
+      </button>
+      <button type="button" class="bottom-nav-btn" data-view="ask-ai" id="bnav-masla">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+        <span id="bnav-lbl-masla"></span>
+      </button>
+      <button type="button" class="bottom-nav-btn" id="bnav-more" aria-expanded="false" aria-controls="mobile-more-drawer">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="5" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="12" cy="19" r="1.5"/></svg>
+        <span id="bnav-lbl-more"></span>
+      </button>
+    </nav>
+
+    <!-- Mobile More Drawer -->
+    <div id="mobile-more-drawer" class="mobile-more-drawer hidden" role="dialog" aria-label="More">
+      <div class="more-drawer-sheet">
+        <button type="button" class="more-item" data-goto="nifas" id="more-nifas"></button>
+        <button type="button" class="more-item" data-goto="isqaat" id="more-isqaat"></button>
+        <button type="button" class="more-item" data-goto="istihaza" id="more-istihaza"></button>
+        <button type="button" class="more-item" data-goto="masail" id="more-masail"></button>
+        <button type="button" class="more-item" data-goto="history" id="more-history"></button>
+        <button type="button" class="more-item" data-goto="bookmarks" id="more-bookmarks"></button>
+        <button type="button" class="more-item" data-goto="settings" id="more-settings"></button>
+        <button type="button" class="more-item" data-goto="help" id="more-help"></button>
+      </div>
     </div>
   </div>
 
