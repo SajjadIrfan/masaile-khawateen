@@ -15,12 +15,12 @@ Yeh rehnumai (User Manual) **TuhrTrack** (Hanafi Fiqh guide) ko aasani se istema
 - **Shuruat (Home):** Fori shuruat ke cards aur zaroori hidayat.
 - **Haiz Calculator:** Tareekh + ikhtiyari exact waqt (`HH:MM`, 72–240 ghante), `Pichli Aadat`, `Paaki Ke Din`, aur collapsible **Advanced: Pichle Cycle Ki Tareekhein** (`Aadat-e-Tuhr` 15–365 din).
 - **Nifas Calculator:** Wiladat ke baad ke khoon ka hisaab (40 din / 960 ghante tak).
-- **Isqaat Calculator:** Miscarriage ke baad ke khoon ka hisaab. Lazmi 3-option aaza (limbs) halat:
+- **Isqaat (Miscarriage) Calculator:** Miscarriage ke baad ke khoon ka hisaab. Lazmi 3-option aaza (limbs) halat:
   - *Aaza zahir thay* → **Nifas** ke usool (habit 1–40 din).
   - *Aaza zahir nahi thay* → **Haiz / Istihaza** ke usool (habit 3–10 din).
   - *Confirm nahi / shak hai* → Hamesha **Mufti / Aalima se mashwara**.
 - **Ramadan Qaza Roza Counter:** Haiz, Nifas aur Isqaat mein *"Kya yeh din Ramadan mein aaye?"* tick karein. Optional override box mein exact Ramadan din darj kar sakti hain (Fajr se Maghrib ki hadd ke mutabiq).
-- **Masla Checker (Dates Se):** Offline analyzer jo **English, Roman Urdu, aur Urdu script** (Urdu digits سمیت) mein likhi tareekhon, numeric ranges (`01-11-2026 se 06-11-2026`), aur delivery clauses ka ibtidai tajziya karta hai.
+- **Tafseeli Hisaab:** Offline analyzer jo **English, Roman Urdu, aur Urdu script** (Urdu digits سمیت) mein likhi ya boli gayi (voice auto-type) tareekhon, numeric ranges (`01-11-2026 se 06-11-2026`), aur delivery clauses ka ibtidai tajziya karta hai.
 - **Tareekhon Ka Calendar:** 7-column Monthly Grid jo tamam saved **History** records aur **Bookmarks** dikhata hai. **Today** button, **Paaki (Tuhr)**, **Kam Paaki (`<15`)**, aur **Complex** striped cells shaamil hain. Kisi bhi din par click karke tafseel dekhein.
 - **Pichla Record (History):** Mehfooz shuda hisaab. Language badalne par naye structured records khud nayi zabaan mein nazar aate hain.
 - **Bookmarks:** Zaroori tareekhein aur notes mehfooz karne ya delete karne ke liye.
