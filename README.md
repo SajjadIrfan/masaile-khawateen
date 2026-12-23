@@ -12,9 +12,9 @@ Offline-first Hanafi Fiqh Progressive Web App (PWA) for calculating **Haiz**, **
 - **Haiz Calculator:** Strict Gregorian date validation, optional exact `HH:MM` start/end time (`72h` min / `240h` max, capped at 10 days when exact hours <= 240h), previous habit (`Pichli Aadat`), purity days (`Tuhr`), `Tuhr-e-Fasid` (<15 days) and `Istimrar` complex-case protection.
 - **Advanced Previous Cycle (`<details>`):** Previous Haiz start/end dates, auto-calculated purity with mismatch cross-check, and `Aadat-e-Tuhr` (`15–365` days) comparison.
 - **Nifas Calculator:** Up to 40 days / `960h`, previous Nifas habit, optional exact times, and `Istimrar` flagging.
-- **Isqaat / Hamal Calculator:** Mandatory 3-option limb formation status (`formed` -> Nifas rules, `unformed` -> Haiz/Istihaza rules, `unsure` -> Mufti consultation required).
+- **Isqaat (Miscarriage) Calculator:** Mandatory 3-option limb formation status (`formed` -> Nifas rules, `unformed` -> Haiz/Istihaza rules, `unsure` -> Mufti consultation required).
 - **Ramadan Qaza Roza Counter:** Optional Ramadan toggle with override count validation (`0 <= override <= primaryDays`) and Fajr-to-Maghrib note.
-- **Masla Checker (Date Case Analyzer):** 100% offline rule-based parser supporting English, Roman Urdu, and Urdu script (`جنوری`–`دسمبر`, Urdu/Eastern Arabic digits, numeric & cross-month ranges, clause-level delivery detection, year-rollover safety).
+- **Cycle Case Analyzer (Tafseeli Hisaab):** 100% offline rule-based parser supporting English, Roman Urdu, and Urdu script (`جنوری`–`دسمبر`, Urdu/Eastern Arabic digits, numeric & cross-month ranges, clause-level delivery detection, year-rollover safety).
 - **Monthly Grid Calendar:** Full 7-column grid synced with all saved History records and Bookmarks, Today button, Purity (`Tuhr`) & short purity (`<15`) indicators, complex-case striped warning cells, and optional Hijri day numbers (`-1 / 0 / +1` offset).
 - **Mufti / Aalima Anonymous Share:** Copy Summary (with WebView fallback) and WhatsApp share link (`https://wa.me/?text=...`).
 - **3 Languages (100% Key Parity):** Roman Urdu (LTR), English (LTR), and Urdu (RTL, `Noto Nastaliq Urdu` cached offline after first visit with graceful local fallbacks).
