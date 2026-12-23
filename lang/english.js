@@ -12,7 +12,7 @@ window.ENGLISH = {
     home: "Home",
     haiz: "Haiz Calculator",
     nifas: "Nifas Calculator",
-    isqaat: "Isqaat Calculator",
+    isqaat: "Isqaat (Miscarriage)",
     istihaza: "Istihaza",
     masail: "Hanafi Masail",
     calendar: "Calendar",
@@ -20,14 +20,20 @@ window.ENGLISH = {
     bookmarks: "Bookmarks",
     settings: "Settings",
     help: "Help",
-    askAi: "Date Case Analyzer"
+    askAi: "Cycle Case Analyzer",
+    calcShort: "Calculator",
+    maslaShort: "Analyzer",
+    more: "More"
   },
   home: {
     welcomeTitle: "Welcome",
     welcomeDesc: "This application is designed to calculate Haiz, Nifas, and Istihaza days according to Hanafi fiqh.",
+    heroCta: "Start Haiz Calculator",
     quickStart: "Quick Start",
     haizCardDesc: "Calculate menstruation (Haiz) days from start and end dates.",
     nifasCardDesc: "Calculate post-natal bleeding (Nifas) after childbirth.",
+    isqaatCardDesc: "Calculate bleeding rulings after miscarriage (Isqaat).",
+    maslaCardDesc: "Type or dictate your dates to get a preliminary Hanafi ruling.",
     istihazaCardDesc: "Understand irregular bleeding (Istihaza) and prayer/fasting rules.",
     importantNoteTitle: "Important Note",
     importantNoteText: "This calculator is based on general Hanafi principles. For complex cases, please consult a qualified Mufti or scholar."
@@ -58,7 +64,7 @@ window.ENGLISH = {
     ramadanOverridePlaceholder: "e.g. 3"
   },
   isqaatForm: {
-    title: "Isqaat / Miscarriage Calculator",
+    title: "Isqaat (Miscarriage) Calculator",
     desc: "Hanafi fiqh calculation for bleeding after miscarriage. Selecting the limb formation status is required.",
     limbLabel: "Limb / Feature Formation Status (Required)",
     limbSelectPrompt: "Select status...",
@@ -255,8 +261,8 @@ window.ENGLISH = {
     bookNote: "For more details, you can refer to the following book:"
   },
   askAi: {
-    title: "Date Case Analyzer",
-    desc: "Describe your situation (dates, bleeding days, delivery, etc.) in simple text. This is an offline rule-based analyzer (no external AI) that provides a preliminary Hanafi fiqh ruling for each episode.",
+    title: "Cycle Case Analyzer",
+    desc: "Type or dictate (voice auto-type) multi-stage bleeding and purity timelines to get a preliminary Hanafi fiqh ruling.",
     inputLabel: "Write Your Case Details Here",
     inputPlaceholder: "Example: Delivery on 6 oct, 27 days bleeding then stopped, then 16 nov 2 days spotting...",
     exampleBtn: "Fill Example",
@@ -331,5 +337,8 @@ window.ENGLISH = {
     errNoSpeech: "No speech detected. Please try again.",
     errGeneric: "Voice typing encountered an error. Please try again.",
     maxLengthReached: "Maximum character limit reached for this field."
+  },
+  splash: {
+    pill: "100% Private · Offline"
   }
 };
