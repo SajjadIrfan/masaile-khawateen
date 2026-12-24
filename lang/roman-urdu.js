@@ -21,6 +21,7 @@ window.ROMAN_URDU = {
     bookmarks: "Bookmarks (Tareekhein)",
     settings: "Settings",
     help: "Madad",
+    privacy: "Privacy Policy",
     askAi: "Tafseeli Hisaab",
     calcShort: "Calculator",
     maslaShort: "Tafseeli",
@@ -232,6 +233,8 @@ window.ROMAN_URDU = {
     fontSize: "Likhai Ka Size",
     fontNormal: "Aam (Normal)",
     fontLarge: "Bada (Large)",
+    darkMode: "Dark Mode (Tareek Theme)",
+    darkModeDesc: "Raat ya kam roshni mein aaram se padhne ke liye dark theme on karein.",
     language: "Zabaan (Language)",
     langRomanUrdu: "Roman Urdu",
     langEnglish: "English",
@@ -341,5 +344,23 @@ window.ROMAN_URDU = {
   },
   splash: {
     pill: "100% Private · Offline"
+  },
+  appShare: {
+    title: "App Share Karein",
+    desc: "Apni behnon aur saheliyon ke saath TuhrTrack share karein.",
+    btn: "TuhrTrack Share Karein",
+    shareText: "TuhrTrack — Khawateen ke Hanafi Fiqh (Haiz, Nifas, Isqaat, Istihaza) ke liye 100% offline app:",
+    copiedToast: "App link copy ho gaya hai."
+  },
+  privacyPolicy: {
+    title: "Privacy Policy",
+    intro: "TuhrTrack aapki privacy ka mukammal ehtiram karta hai:",
+    points: [
+      "100% Local Storage: Aapka tamam record, tareekhein, bookmarks aur notes sirf aapke apne phone/browser mein mehfooz rehte hain.",
+      "Zero Server / Zero Cloud: Koi bhi data kisi server par nahi bheja jata, aur na hi koi login ya account zaroori hai.",
+      "Zero Ads & Zero Trackers: Is app mein koi ishtiharat (ads) ya tracking scripts nahi hain.",
+      "Voice Auto-Type: Agar aap mic istemal karein to sirf aapke browser ki native speech service use hoti hai; manual typing 100% offline hai.",
+      "Data Control: Aap jab chahein Settings se apna data export, clear, ya Forgot PIN se mukammal delete kar sakti hain."
+    ]
   }
 };
