@@ -37,6 +37,11 @@ body.font-large {
   padding: 0;
 }
 
+html,
+body {
+  overscroll-behavior-y: contain;
+}
+
 body {
   font-family: "Plus Jakarta Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   font-size: var(--font-size-base);
@@ -47,7 +52,12 @@ body {
   -webkit-tap-highlight-color: transparent;
 }
 
-html[dir="rtl"] body {
+html[dir="rtl"] html,
+body {
+  overscroll-behavior-y: contain;
+}
+
+body {
   font-family: "Noto Nastaliq Urdu", "Jameel Noori Nastaliq", "Segoe UI", Tahoma, sans-serif;
   line-height: 2.0;
 }
@@ -334,7 +344,7 @@ input[type="number"] {
   background: linear-gradient(90deg, #2CA58D, #E2C275);
   transform-origin: left;
   transform: scaleX(0);
-  animation: splashProgress 1.55s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  animation: splashProgress 4.9s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
 @keyframes splashProgress {
@@ -994,11 +1004,21 @@ input[type="number"] {
   font-size: 0.93rem;
 }
 
-.advanced-details[open] .advanced-body {
+.advanced-details[open] .advanced-html,
+body {
+  overscroll-behavior-y: contain;
+}
+
+body {
   animation: fadeUpSoft 200ms ease;
 }
 
-.advanced-body {
+.advanced-html,
+body {
+  overscroll-behavior-y: contain;
+}
+
+body {
   margin-top: 0.8rem;
   display: flex;
   flex-direction: column;
@@ -1415,4 +1435,42 @@ input[type="number"] {
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
+}
+
+/* Dark Mode Theme */
+body.dark-mode {
+  --bg: #0F1715;
+  --surface: #172320;
+  --surface-alt: #1F2E2A;
+  --primary: #2CA58D;
+  --primary-hover: #248B77;
+  --text: #E9F0ED;
+  --text-muted: #A3B5AF;
+  --border: #2B3D38;
+  --danger-bg: #3A1818;
+  --shadow: 0 8px 28px -6px rgba(0, 0, 0, 0.45);
+}
+
+body.dark-mode .top-header {
+  background: rgba(23, 35, 32, 0.94);
+}
+
+body.dark-mode .mobile-bottom-nav {
+  background: rgba(23, 35, 32, 0.92);
+}
+
+body.dark-mode .form-group input:focus,
+body.dark-mode .form-group select:focus,
+body.dark-mode .form-group textarea:focus {
+  background: #141E1B;
+}
+
+body.dark-mode .cal-cell {
+  background: #1B2925;
+}
+
+body.dark-mode .qaza-callout {
+  background: #172636;
+  border-color: #294A6B;
+  color: #BFDBFE;
 }
