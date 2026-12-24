@@ -20,6 +20,7 @@ window.ENGLISH = {
     bookmarks: "Bookmarks",
     settings: "Settings",
     help: "Help",
+    privacy: "Privacy Policy",
     askAi: "Cycle Case Analyzer",
     calcShort: "Calculator",
     maslaShort: "Analyzer",
@@ -231,6 +232,8 @@ window.ENGLISH = {
     fontSize: "Font Size",
     fontNormal: "Normal",
     fontLarge: "Large",
+    darkMode: "Dark Mode",
+    darkModeDesc: "Switch to a comfortable dark theme for low-light reading.",
     language: "Language",
     langRomanUrdu: "Roman Urdu",
     langEnglish: "English",
@@ -340,5 +343,23 @@ window.ENGLISH = {
   },
   splash: {
     pill: "100% Private · Offline"
+  },
+  appShare: {
+    title: "Share App",
+    desc: "Share TuhrTrack with family and friends.",
+    btn: "Share TuhrTrack",
+    shareText: "TuhrTrack — 100% offline Hanafi Fiqh guide for Haiz, Nifas, Isqaat, and Istihaza:",
+    copiedToast: "App link copied to clipboard."
+  },
+  privacyPolicy: {
+    title: "Privacy Policy",
+    intro: "TuhrTrack respects your privacy completely:",
+    points: [
+      "100% Local Storage: All your records, dates, bookmarks, and notes stay strictly on your own device/browser.",
+      "Zero Servers / Zero Cloud: No data is ever sent to any server, and no account or login is required.",
+      "Zero Ads & Zero Trackers: This app contains no advertisements or analytics trackers.",
+      "Voice Auto-Type: If used, dictation relies only on your browser's native speech service; manual typing works 100% offline.",
+      "Full Data Control: You can export, clear, or permanently erase all local data anytime from Settings."
+    ]
   }
 };
