@@ -118,6 +118,7 @@
         <button class="nav-item" data-view="bookmarks" id="nav-bookmarks"></button>
         <button class="nav-item" data-view="settings" id="nav-settings"></button>
         <button class="nav-item" data-view="help" id="nav-help"></button>
+        <button class="nav-item" data-view="privacy" id="nav-privacy"></button>
       </nav>
 
       <main class="content-area">
@@ -675,6 +676,14 @@
             </div>
 
             <div class="setting-item">
+              <div>
+                <label for="setting-dark-mode" id="lbl-setting-dark-mode" class="setting-label"></label>
+                <p id="setting-dark-mode-desc" class="hint-text"></p>
+              </div>
+              <input type="checkbox" id="setting-dark-mode" />
+            </div>
+
+            <div class="setting-item">
               <label for="setting-lang" id="lbl-setting-lang" class="setting-label"></label>
               <select id="setting-lang">
                 <option value="roman-urdu" id="opt-lang-ur"></option>
@@ -755,6 +764,21 @@
               <a id="help-ref-link" target="_blank" rel="noopener noreferrer"></a>
             </div>
           </div>
+
+          <div class="card">
+            <h3 id="share-app-title" class="subheading" style="margin-top:0;"></h3>
+            <p class="hint-text" id="share-app-desc"></p>
+            <button type="button" class="btn btn-primary" id="btn-share-app"></button>
+          </div>
+        </section>
+
+        <!-- VIEW: PRIVACY POLICY -->
+        <section id="view-privacy" class="view">
+          <div class="card">
+            <h2 id="privacy-title"></h2>
+            <p class="hint-text" id="privacy-intro"></p>
+            <ul id="privacy-points-list" class="bullet-list"></ul>
+          </div>
         </section>
       </main>
     </div>
@@ -794,6 +818,7 @@
         <button type="button" class="more-item" data-goto="bookmarks" id="more-bookmarks"></button>
         <button type="button" class="more-item" data-goto="settings" id="more-settings"></button>
         <button type="button" class="more-item" data-goto="help" id="more-help"></button>
+        <button type="button" class="more-item" data-goto="privacy" id="more-privacy"></button>
       </div>
     </div>
   </div>
