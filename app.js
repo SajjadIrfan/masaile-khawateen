@@ -85,6 +85,7 @@
       showHijri: loaded.showHijri !== undefined ? Boolean(loaded.showHijri) : true,
       hijriOffset: normalizeHijriOffset(loaded.hijriOffset),
       fontSize: loaded.fontSize === "large" ? "large" : "normal",
+      darkMode: Boolean(loaded.darkMode),
       language: loaded.language === "en" || loaded.language === "ur" ? loaded.language : "roman-urdu"
     };
   }
@@ -149,9 +150,11 @@
     document.documentElement.dir = isUrdu ? "rtl" : "ltr";
 
     document.body.classList.toggle("font-large", settings.fontSize === "large");
+    document.body.classList.toggle("dark-mode", Boolean(settings.darkMode));
     document.getElementById("setting-hijri").checked = Boolean(settings.showHijri);
     document.getElementById("setting-hijri-offset").value = String(normalizeHijriOffset(settings.hijriOffset));
     document.getElementById("setting-font").value = settings.fontSize || "normal";
+    document.getElementById("setting-dark-mode").checked = Boolean(settings.darkMode);
     document.getElementById("setting-lang").value = settings.language || "roman-urdu";
   }
 
@@ -189,6 +192,7 @@
     document.getElementById("nav-bookmarks").textContent = T.nav.bookmarks;
     document.getElementById("nav-settings").textContent = T.nav.settings;
     document.getElementById("nav-help").textContent = T.nav.help;
+    document.getElementById("nav-privacy").textContent = T.nav.privacy;
 
     // Home
     document.getElementById("home-welcome-title").textContent = T.home.welcomeTitle;
@@ -229,6 +233,7 @@
     document.getElementById("more-bookmarks").textContent = T.nav.bookmarks;
     document.getElementById("more-settings").textContent = T.nav.settings;
     document.getElementById("more-help").textContent = T.nav.help;
+    document.getElementById("more-privacy").textContent = T.nav.privacy;
 
     // Haiz Form
     document.getElementById("haiz-title").textContent = T.nav.haiz;
@@ -365,6 +370,8 @@
     document.getElementById("lbl-setting-font").textContent = T.settings.fontSize;
     document.getElementById("opt-font-normal").textContent = T.settings.fontNormal;
     document.getElementById("opt-font-large").textContent = T.settings.fontLarge;
+    document.getElementById("lbl-setting-dark-mode").textContent = T.settings.darkMode;
+    document.getElementById("setting-dark-mode-desc").textContent = T.settings.darkModeDesc;
     document.getElementById("lbl-setting-lang").textContent = T.settings.language;
     document.getElementById("opt-lang-ur").textContent = T.settings.langRomanUrdu;
     document.getElementById("opt-lang-en").textContent = T.settings.langEnglish;
@@ -389,6 +396,16 @@
     const helpLink = document.getElementById("help-ref-link");
     helpLink.textContent = T.app.referenceTitle;
     helpLink.href = T.app.referenceUrl;
+
+    // App Share & Privacy Policy
+    document.getElementById("share-app-title").textContent = T.appShare.title;
+    document.getElementById("share-app-desc").textContent = T.appShare.desc;
+    document.getElementById("btn-share-app").textContent = T.appShare.btn;
+    document.getElementById("privacy-title").textContent = T.privacyPolicy.title;
+    document.getElementById("privacy-intro").textContent = T.privacyPolicy.intro;
+    document.getElementById("privacy-points-list").innerHTML = T.privacyPolicy.points
+      .map((pt) => `<li>${escapeHtml(pt)}</li>`)
+      .join("");
 
     // Masla Checker (Date Case Analyzer)
     document.getElementById("ask-ai-title").textContent = T.askAi.title;
@@ -1335,6 +1352,7 @@
       settings.showHijri = document.getElementById("setting-hijri").checked;
       settings.hijriOffset = normalizeHijriOffset(document.getElementById("setting-hijri-offset").value);
       settings.fontSize = document.getElementById("setting-font").value === "large" ? "large" : "normal";
+      settings.darkMode = document.getElementById("setting-dark-mode").checked;
       const langVal = document.getElementById("setting-lang").value;
       settings.language = langVal === "en" || langVal === "ur" ? langVal : "roman-urdu";
       saveSettings();
@@ -1458,6 +1476,20 @@
     document.getElementById("btn-pin-disable").addEventListener("click", handleDisablePin);
     document.getElementById("pin-unlock-form").addEventListener("submit", handleUnlockPin);
     document.getElementById("btn-pin-forgot").addEventListener("click", handleForgotPin);
+
+    // App Share button
+    document.getElementById("btn-share-app").addEventListener("click", () => {
+      const shareUrl = "https://sajjadirfan.github.io/masaile-khawateen/";
+      if (navigator.share) {
+        navigator.share({
+          title: T.app.title,
+          text: T.appShare.shareText,
+          url: shareUrl
+        }).catch(() => {});
+      } else {
+        copyTextToClipboard(`${T.appShare.shareText} ${shareUrl}`);
+      }
+    });
 
     // Backup Events
     document.getElementById("btn-backup-export").addEventListener("click", handleExportBackup);
@@ -2063,7 +2095,7 @@
     }
 
     splash.addEventListener("click", dismissSplash);
-    setTimeout(dismissSplash, 1700);
+    setTimeout(dismissSplash, 5100);
   }
 
   applySettings();
